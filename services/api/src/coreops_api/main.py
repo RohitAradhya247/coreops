@@ -22,9 +22,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     """Build the app. Tests pass their own Settings; production reads the environment."""
     settings = settings or Settings()  # values come from the environment
     configure_logging(settings.log_level)
+    settings.refuse_placeholder_secrets()
 
     app = FastAPI(title="CoreOps API", version="0.0.1")
-    app.state.engine = build_engine(settings.database_url)
+    app.state.settings = settings
+    app.state.engine = build_engine(settings.database_url.get_secret_value())
 
     app.add_middleware(
         CORSMiddleware,
