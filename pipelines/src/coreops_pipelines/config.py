@@ -17,7 +17,7 @@ class PipelineSettings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     # Where downloaded data lives. Outside the repo so worktree cleanup can't delete it.
-    data_dir: Path = Field(default=Path("~/Documents/coreops-data"))
+    data_dir: Path = Field(default=Path("~/dev/coreops-data"))
 
     db_host: str = "localhost"
     db_host_port: int = 5433
