@@ -3,7 +3,7 @@
 COMPOSE := docker compose -f infra/docker-compose.yml --env-file .env
 WEB     := pnpm --dir apps/web
 
-.PHONY: help up down logs ps test test-py test-web lint fmt db-up db-roles data-download data-load tail-evidence
+.PHONY: help up down logs ps test test-py test-web lint fmt db-up db-roles data-download data-load dq-report
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
@@ -55,5 +55,5 @@ data-download: ## Download Olist to DATA_DIR and verify checksums (ARGS=--write-
 data-load: ## Load the Olist CSVs into raw, idempotent (ARGS=--force to reload)
 	uv run python -m coreops_pipelines.load $(ARGS)
 
-tail-evidence: ## Orders per week chart + tables for the as-of / tail decision
-	uv run python -m coreops_pipelines.tail_evidence
+dq-report: ## Write docs/phase-reports/phase-1-data-quality.md from the raw schema
+	uv run python -m coreops_pipelines.dq_report
