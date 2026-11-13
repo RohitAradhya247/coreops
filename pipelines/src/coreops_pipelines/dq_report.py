@@ -1,22 +1,21 @@
-"""Write docs/phase-reports/phase-1-data-quality.md (and its chart) from live queries on `raw`.
+"""Write docs/phase-reports/phase-1-data-quality.md (and its chart) from live queries.
 
 Usage:
     uv run python -m coreops_pipelines.dq_report      (or: make dq-report)
 
-Every number in the report comes from a query in this module, so rerunning
-it after a reload reproduces the document. Hand-written commentary (the
-proposed tail rule and its reasoning) lives in
-docs/phase-reports/phase-1/dq-notes.md and is pasted in unchanged; this
-script never edits it.
-
-The model-level sections (staging / marts row counts, reconciliations, dbt
-test results) are added after the tail rule is approved and the marts exist.
+Sections 1-6 query `raw`; sections 6 (rules in force), 7 and 8 query the dbt-built
+schemas and dbt's artifacts (see dq_models.py). Run `make dbt-build` first. Every
+number comes from a query, so rerunning reproduces the document. Hand-written
+commentary (the approved tail rule and its reasoning) lives in
+docs/phase-reports/phase-1/dq-notes.md and is pasted in unchanged; this script
+never edits it.
 """
 
 import json
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
+from decimal import Decimal
 from pathlib import Path
 
 import matplotlib
@@ -30,6 +29,7 @@ from matplotlib.dates import DateFormatter, MonthLocator
 from matplotlib.ticker import MaxNLocator
 
 from coreops_core.logging import configure_logging
+from coreops_pipelines import dq_models
 from coreops_pipelines.config import PipelineSettings
 from coreops_pipelines.manifest import MANIFEST_PATH, read_manifest
 from coreops_pipelines.olist import TABLES
@@ -67,76 +67,114 @@ NATURAL_KEYS: tuple[tuple[str, str], ...] = (
     ("olist_geolocation", "geolocation_zip_code_prefix"),
 )
 
-# Data issues worth knowing before modelling. Each is (label, SQL returning one count).
-ISSUE_PROBES: tuple[tuple[str, str], ...] = (
+# Data issues worth knowing before modelling. Each is (label, SQL returning one count, how the
+# models handle it, naming the model or test that does it).
+ISSUE_PROBES: tuple[tuple[str, str, str], ...] = (
     (
         "Products with no category",
         "SELECT count(*) FROM raw.olist_products WHERE product_category_name IS NULL",
+        "Kept; `category_en = 'unknown'` (`int_products__categorised`).",
     ),
     (
         "Product categories with no English translation",
         "SELECT count(DISTINCT p.product_category_name) FROM raw.olist_products p "
         "LEFT JOIN raw.product_category_name_translation t USING (product_category_name) "
         "WHERE p.product_category_name IS NOT NULL AND t.product_category_name IS NULL",
+        "English names from the seed `category_translation_overrides` "
+        "(`int_products__categorised`); a test fails if a new untranslated category appears.",
     ),
     (
         "Orders `delivered` with no customer delivery date",
         "SELECT count(*) FROM raw.olist_orders WHERE order_status = 'delivered' "
         "AND order_delivered_customer_date IS NULL",
+        "Kept; `delivery_days` and `is_late` are NULL, so they drop out of delivery metrics "
+        "(`int_orders__delivery`).",
     ),
     (
         "Orders `delivered` with no approval time",
         "SELECT count(*) FROM raw.olist_orders WHERE order_status = 'delivered' "
         "AND order_approved_at IS NULL",
+        "Kept; `days_to_approve` is NULL.",
     ),
     (
         "Orders delivered to the customer before the carrier picked them up",
         "SELECT count(*) FROM raw.olist_orders "
         "WHERE order_delivered_customer_date < order_delivered_carrier_date",
+        "Kept and flagged: `has_date_anomaly` (`int_orders__delivery`).",
     ),
     (
         "Orders handed to the carrier before purchase",
         "SELECT count(*) FROM raw.olist_orders "
         "WHERE order_delivered_carrier_date < order_purchase_timestamp",
+        "Kept and flagged: `has_date_anomaly`.",
     ),
     (
         "Orders with no items",
         "SELECT count(*) FROM raw.olist_orders o WHERE NOT EXISTS "
         "(SELECT 1 FROM raw.olist_order_items i WHERE i.order_id = o.order_id)",
+        "Kept in `fct_orders` with `item_count = 0`, `gmv_brl = 0`; not counted in `gmv_orders` "
+        "or AOV.",
     ),
     (
         "Orders with no payment",
         "SELECT count(*) FROM raw.olist_orders o WHERE NOT EXISTS "
         "(SELECT 1 FROM raw.olist_order_payments p WHERE p.order_id = o.order_id)",
+        "Kept; `payments_total_brl = 0`. Payments are not used for GMV.",
     ),
     (
         "Orders with more than one review",
         "SELECT count(*) FROM (SELECT order_id FROM raw.olist_order_reviews "
         "GROUP BY order_id HAVING count(*) > 1) x",
+        "One review per order: the latest answered (`int_reviews__one_per_order`); "
+        "`reviews_on_order` keeps the count.",
     ),
     (
         "Review ids used on more than one order",
         "SELECT count(*) FROM (SELECT review_id FROM raw.olist_order_reviews "
         "GROUP BY review_id HAVING count(DISTINCT order_id) > 1) x",
+        "Staging key is (`review_id`, `order_id`); `fct_reviews` is keyed by `order_id`.",
     ),
     (
         "Payments of type `not_defined`",
         "SELECT count(*) FROM raw.olist_order_payments WHERE payment_type = 'not_defined'",
+        "Kept as an accepted value; payments are not used for GMV.",
     ),
     (
         "Items with price <= 0",
         "SELECT count(*) FROM raw.olist_order_items WHERE price <= 0",
+        "None found; `price_brl > 0` is a hard-error staging test.",
     ),
     (
         "Geolocation points outside Brazil's bounding box (lat -34..6, lng -74..-34)",
         "SELECT count(*) FROM raw.olist_geolocation WHERE geolocation_lat NOT BETWEEN -34 AND 6 "
         "OR geolocation_lng NOT BETWEEN -74 AND -34",
+        "Flagged `is_in_brazil_bbox` in staging; dropped from `int_geolocation__by_zip`.",
     ),
     (
         "Customer zip prefixes not found in geolocation",
         "SELECT count(DISTINCT c.customer_zip_code_prefix) FROM raw.olist_customers c "
         "WHERE NOT EXISTS (SELECT 1 FROM raw.olist_geolocation g "
         "WHERE g.geolocation_zip_code_prefix = c.customer_zip_code_prefix)",
+        "No point in `int_geolocation__by_zip`. No Phase 1 mart joins geolocation; Phase 3 maps "
+        "by state.",
+    ),
+)
+
+ISSUE_PROBES += (
+    (
+        "Canceled or unavailable orders that have items",
+        "SELECT count(DISTINCT o.order_id) FROM raw.olist_orders o "
+        "JOIN raw.olist_order_items i USING (order_id) "
+        "WHERE o.order_status IN ('canceled', 'unavailable')",
+        "Excluded from GMV (`is_gmv_eligible = false`, `gmv_brl = 0`); still counted as orders.",
+    ),
+    (
+        "Orders whose payments differ from items + freight by more than 1 BRL",
+        "SELECT count(*) FROM (SELECT order_id, sum(price + freight_value) AS v "
+        "FROM raw.olist_order_items GROUP BY order_id) i "
+        "JOIN (SELECT order_id, sum(payment_value) AS pv FROM raw.olist_order_payments "
+        "GROUP BY order_id) p USING (order_id) WHERE abs(pv - v) > 1",
+        "Expected (installment interest, vouchers). GMV uses item prices, never payments.",
     ),
 )
 
@@ -191,10 +229,12 @@ class Week:
 
 def md_table(header: Sequence[str], rows: Sequence[Sequence[object]]) -> str:
     def cell(value: object) -> str:
+        if isinstance(value, bool):
+            return str(value).lower()
         if isinstance(value, float):
             return f"{value:.2f}"
-        if isinstance(value, int):
-            return f"{value:,}"
+        if isinstance(value, int | Decimal):
+            return f"{value:,}"  # Postgres numerics keep their scale, e.g. 13,312,577.43
         return "" if value is None else str(value)
 
     lines = ["| " + " | ".join(header) + " |", "|" + "---|" * len(header)]
@@ -286,13 +326,69 @@ def key_section(conn: Conn) -> str:
 
 
 def issues_section(conn: Conn) -> str:
-    rows = [(label, scalar(conn, statement)) for label, statement in ISSUE_PROBES]
+    rows = [(label, scalar(conn, stmt), handling) for label, stmt, handling in ISSUE_PROBES]
     return (
-        "## 5. Data issues found\n\n"
-        "Counted directly on raw. How each is handled is decided in staging/intermediate "
-        "(after the tail rule is approved) and recorded here then.\n\n"
-        + md_table(["Check", "Count"], rows)
+        "## 5. Data issues found and how they are handled\n\n"
+        "Counted directly on raw. Real anomalies are kept and flagged, not deleted or failed "
+        "as tests.\n\n" + md_table(["Check", "Count (raw)", "How the models handle it"], rows)
     )
+
+
+def rules_section(conn: Conn) -> str:
+    row = conn.execute(
+        "SELECT as_of_date, core_window_start, core_window_end, outcome_maturity_days, "
+        "outcome_mature_through, rule_approved_on FROM marts.meta_as_of"
+    ).fetchone()
+    if row is None:
+        return ""
+    labels = ["As-of date", "Core window start", "Core window end", "Outcome maturity N (days)",
+              "Outcomes count purchases through", "Rule approved on"]  # fmt: skip
+    return "### Rules in force (from `marts.meta_as_of`)\n\n" + md_table(
+        ["Setting", "Value"], list(zip(labels, row, strict=True))
+    )
+
+
+def models_section(conn: Conn) -> str:
+    title = "## 7. Models: row counts, reconciliations and the maturity effect\n\n"
+    if not dq_models.marts_built(conn):
+        return title + "_Marts not built yet: run `make dbt-build`, then `make dq-report`._"
+    p99 = conn.execute(dq_models.P99_SQL).fetchone() or (0, None, None)
+    return (
+        title
+        + "### Headline figures (core window)\n\n"
+        + md_table(["Figure", "Value"], dq_models.headline_rows(conn))
+        + "\n\n### Reconciliations\n\n"
+        + md_table(["Check", "Expected", "Actual", "Result"], dq_models.reconciliation_rows(conn))
+        + "\n\n### Effect of the maturity flag on delivery and review metrics\n\n"
+        + md_table(
+            [
+                "Orders",
+                "With a delivery date",
+                "Late rate",
+                "Avg delivery days",
+                "Avg review score",
+            ],
+            conn.execute(dq_models.MATURITY_EFFECT_SQL).fetchall(),
+        )
+        + f"\n\nN check: p99 purchase-to-delivery days over {p99[0]:,} delivered core orders "
+        f"is **{p99[1]}**, N in force is **{p99[2]}** "
+        "(test `assert_maturity_days_cover_p99`).\n\n### Rows per model\n\n"
+        + md_table(["Schema", "Model", "Type", "Rows"], dq_models.model_row_counts(conn))
+    )
+
+
+def dbt_section(target_dir: Path) -> str:
+    rows, description = dq_models.dbt_summary(target_dir)
+    thresholded = dq_models.thresholded_tests(target_dir)
+    text = "## 8. dbt build summary\n\n" + description
+    if rows:
+        text += "\n\n" + md_table(["Node type", "Status", "Count"], rows)
+    text += "\n\n### Tests with a tolerance (severity warn, or `error_if` other than `!= 0`)\n\n"
+    if thresholded:
+        text += md_table(["Test", "Severity", "error_if"], thresholded)
+    else:
+        text += "None. Every data test is a hard error that fails on a single bad row."
+    return text
 
 
 def weekly(conn: Conn) -> list[Week]:
@@ -379,7 +475,12 @@ def tail_section(conn: Conn, weeks: list[Week]) -> str:
     )
 
 
-def build(conn: Conn, settings: PipelineSettings, chart_path: Path = CHART_PATH) -> str:
+def build(
+    conn: Conn,
+    settings: PipelineSettings,
+    chart_path: Path = CHART_PATH,
+    dbt_target_dir: Path = dq_models.TARGET_DIR,
+) -> str:
     weeks = weekly(conn)
     draw_chart(weeks, chart_path)
     notes = NOTES_PATH.read_text(encoding="utf-8").strip() if NOTES_PATH.exists() else ""
@@ -387,12 +488,12 @@ def build(conn: Conn, settings: PipelineSettings, chart_path: Path = CHART_PATH)
     download = download_info(settings)
     parts = [
         "# Phase 1 data quality summary",
-        f"Generated by `make dq-report` on {generated} from the `raw` schema"
-        f"{download}. Numbers come from queries in `pipelines/src/coreops_pipelines/"
-        "dq_report.py`; the analyst notes are hand-written in "
+        f"Generated by `make dq-report` on {generated} from the `raw` schema and the dbt-built "
+        f"schemas{download}. Numbers come from queries in `pipelines/src/coreops_pipelines/"
+        "dq_report.py` and `dq_models.py`; the analyst notes are hand-written in "
         f"`{NOTES_PATH.relative_to(REPO_ROOT)}`.",
-        "> **Status: checkpoint draft.** Raw data only. Staging, intermediate and mart "
-        "sections are added after the as-of date and tail rule are approved.",
+        "> **Status: Phase 1 final.** Tail rule, as-of date and maturity flag approved "
+        "2026-11-13 and implemented in the dbt models.",
         notes or "_No analyst notes yet._",
         source_section(),
         load_section(conn),
@@ -400,8 +501,11 @@ def build(conn: Conn, settings: PipelineSettings, chart_path: Path = CHART_PATH)
         key_section(conn),
         issues_section(conn),
         tail_section(conn, weeks),
+        rules_section(conn) if dq_models.marts_built(conn) else "",
+        models_section(conn),
+        dbt_section(dbt_target_dir),
     ]
-    return "\n\n".join(parts) + "\n"
+    return "\n\n".join(part for part in parts if part) + "\n"
 
 
 def download_info(settings: PipelineSettings) -> str:

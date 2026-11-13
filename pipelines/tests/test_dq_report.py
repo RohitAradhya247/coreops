@@ -2,6 +2,7 @@
 
 import itertools
 import json
+from decimal import Decimal
 from pathlib import Path
 
 import psycopg
@@ -15,6 +16,13 @@ FIXTURES = Path(__file__).parent / "fixtures" / "olist"
 def test_md_table_formats_numbers_and_nulls() -> None:
     table = dq_report.md_table(["a", "b", "c"], [(1234, 0.5, None)])
     assert table.splitlines() == ["| a | b | c |", "|---|---|---|", "| 1,234 | 0.50 |  |"]
+
+
+def test_md_table_groups_postgres_numerics_and_keeps_their_scale() -> None:
+    row = (Decimal("13312577.43"), Decimal("97891"), Decimal("0.0705"), True)
+    assert dq_report.md_table(["a", "b", "c", "d"], [row]).splitlines()[2] == (
+        "| 13,312,577.43 | 97,891 | 0.0705 | true |"
+    )
 
 
 def test_report_counts_fixture_edge_cases(db_settings: PipelineSettings, tmp_path: Path) -> None:
@@ -53,3 +61,40 @@ def test_download_info_reads_the_configured_data_dir(settings: PipelineSettings)
 
 def test_download_info_is_empty_without_a_download(settings: PipelineSettings) -> None:
     assert dq_report.download_info(settings) == ""
+
+
+def test_dbt_section_without_artifacts_says_how_to_get_them(tmp_path: Path) -> None:
+    text = dq_report.dbt_section(tmp_path)
+    assert "run `make dbt-build`" in text
+    assert "None. Every data test is a hard error" in text
+
+
+def test_dbt_summary_counts_by_type_and_status_and_lists_tolerant_tests(tmp_path: Path) -> None:
+    results = {
+        "metadata": {"dbt_version": "1.12.7", "generated_at": "2026-11-13T10:09:55.1Z"},
+        "args": {"which": "build", "select": []},
+        "elapsed_time": 2.4,
+        "results": [
+            {"unique_id": "model.coreops.fct_orders", "status": "success"},
+            {"unique_id": "test.coreops.unique_x", "status": "pass"},
+            {"unique_id": "test.coreops.unique_y", "status": "pass"},
+            {"unique_id": "unit_test.coreops.m.t", "status": "fail"},
+        ],
+    }
+    strict = {"severity": "ERROR", "error_if": "!= 0"}
+    lenient = {"severity": "warn", "error_if": "!= 0"}
+    manifest = {
+        "nodes": {
+            "test.a": {"resource_type": "test", "name": "strict", "config": strict},
+            "test.b": {"resource_type": "test", "name": "lenient", "config": lenient},
+            "model.c": {"resource_type": "model", "name": "fct_orders", "config": {}},
+        }
+    }
+    (tmp_path / "run_results.json").write_text(json.dumps(results))
+    (tmp_path / "manifest.json").write_text(json.dumps(manifest))
+    text = dq_report.dbt_section(tmp_path)
+    assert "From the last `dbt build` (every node), dbt 1.12.7" in text
+    assert "| test | pass | 2 |" in text
+    assert "| unit_test | fail | 1 |" in text
+    assert "| lenient | warn | != 0 |" in text
+    assert "strict" not in text
