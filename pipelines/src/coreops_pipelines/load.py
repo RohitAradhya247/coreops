@@ -52,7 +52,7 @@ CREATE TABLE IF NOT EXISTS raw._load_log (
     rows_rejected  integer,
     error          text,
     started_at     timestamptz NOT NULL,
-    finished_at    timestamptz NOT NULL DEFAULT now(),
+    finished_at    timestamptz NOT NULL DEFAULT clock_timestamp(),
     PRIMARY KEY (load_id, table_name)
 );
 CREATE TABLE IF NOT EXISTS raw._load_rejects (
@@ -64,6 +64,8 @@ CREATE TABLE IF NOT EXISTS raw._load_rejects (
     raw_fields   text[]  NOT NULL,
     PRIMARY KEY (table_name, source_row)
 );
+-- now() is the transaction start, which made every load look instant. Fix older databases.
+ALTER TABLE raw._load_log ALTER COLUMN finished_at SET DEFAULT clock_timestamp();
 """
 
 
@@ -219,18 +221,18 @@ def load_table(
             read, loaded, rejected = copy_rows(conn, spec, path, load_id)
             conn.execute(
                 "INSERT INTO raw._load_log (load_id, table_name, file_name, file_sha256, status, "
-                "rows_read, rows_loaded, rows_rejected, started_at) "
-                "VALUES (%s, %s, %s, %s, 'success', %s, %s, %s, %s)",
+                "rows_read, rows_loaded, rows_rejected, started_at, finished_at) "
+                "VALUES (%s, %s, %s, %s, 'success', %s, %s, %s, %s, %s)",
                 (load_id, spec.table, path.name, file_hash, read, loaded, rejected,
-                 started_at),
+                 started_at, datetime.now(UTC)),
             )  # fmt: skip
     except Exception as exc:
         # The data transaction rolled back; record the failure on its own.
         conn.execute(
             "INSERT INTO raw._load_log (load_id, table_name, file_name, file_sha256, status, "
-            "error, started_at) VALUES (%s, %s, %s, %s, 'failed', %s, %s)",
+            "error, started_at, finished_at) VALUES (%s, %s, %s, %s, 'failed', %s, %s, %s)",
             (load_id, spec.table, path.name, file_hash, str(exc)[:2000],
-             started_at),
+             started_at, datetime.now(UTC)),
         )  # fmt: skip
         raise
     log.info("table_loaded", table=spec.table, rows_read=read, loaded=loaded, rejected=rejected)

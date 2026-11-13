@@ -98,6 +98,17 @@ def test_every_row_is_loaded_or_rejected(loaded: PipelineSettings) -> None:
         assert in_table == counts[spec.table][1]
 
 
+def test_load_log_records_a_real_duration(loaded: PipelineSettings) -> None:
+    # Regression: finished_at used to default to now() (transaction start).
+    rows = query(
+        loaded,
+        "SELECT finished_at - started_at FROM raw._load_log WHERE load_id = "
+        "(SELECT load_id FROM raw._load_log ORDER BY started_at DESC LIMIT 1)",
+    )
+    assert rows
+    assert all(duration.total_seconds() > 0 for (duration,) in rows)  # type: ignore[attr-defined]
+
+
 def test_rejects_keep_reason_position_and_original_fields(loaded: PipelineSettings) -> None:
     rejects = query(
         loaded,
