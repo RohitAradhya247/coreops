@@ -1,0 +1,15 @@
+version: 2
+seeds:
+  - name: category_translation_overrides
+    description: >
+      English names for the two product categories that are missing from Olist's own
+      translation table (found in the raw load on 2026-11-13). Written by CoreOps, not Olist.
+    config:
+      column_types:
+        product_category_name: text
+        product_category_name_english: text
+    columns:
+      - name: product_category_name
+        data_tests: [unique, not_null]
+      - name: product_category_name_english
+        data_tests: [not_null]

@@ -1,9 +1,10 @@
-## Analyst notes (hand-written): proposed tail rule and as-of date
+## Analyst notes (hand-written): tail rule, as-of date and outcome maturity
 
-> **Status: PROPOSAL, awaiting Rohit's approval.** Nothing below is applied yet:
-> `COREOPS_AS_OF_DATE` is still unset and no model filters on these periods.
-> The figures quoted here come from the tables in section 6 and from the ad-hoc
-> queries listed at the end of these notes, run on the raw schema on 2026-11-13.
+> **Status: APPROVED by Rohit on 2026-11-13.** The window flag and as-of date below are
+> unchanged from the proposal. The maturity flag was added at approval time (it answers the
+> proposal's open question 2). Figures come from section 6 and from the evidence queries at
+> the end of these notes, run on the raw schema on 2026-11-13. Section 7 has the same
+> figures recomputed from the marts.
 
 ### What the data shows
 
@@ -23,12 +24,12 @@
    one burst in early October 2016, with no orders in November and one in December.
    It is not a usable baseline for trends or seasonality.
 
-### Proposed rule: flag, don't trim
+### Rule 1: the window flag (flag, don't trim)
 
-Keep every order in staging and the marts (totals still reconcile to the 99,441 raw orders)
-and add a `period` flag on orders:
+Every order is kept in staging and the marts, so totals still reconcile to the 99,441 raw
+orders. Each order gets a `window_period`:
 
-| period | Purchase dates | Orders | Share |
+| window_period | Purchase dates | Orders | Share |
 |---|---|---|---|
 | `launch_2016` | before 2017-01-01 | 329 | 0.33% |
 | `core` | 2017-01-01 to 2018-08-19 | 97,891 | 98.44% |
@@ -37,23 +38,62 @@ and add a `period` flag on orders:
 - **As-of date: `COREOPS_AS_OF_DATE=2018-08-19`**, a Sunday, so the last week is a complete
   Monday-to-Sunday week. The week of 2018-08-13 (1,875 orders) is the last normal-volume
   week; the week of 2018-08-20 drops to 1,071.
-- Volume metrics, trend charts, the daily sales mart's "current" views and the demand
-  forecast use `core` only.
-- Counts of all orders, customer and seller lists, and review text use all periods.
+- **GMV and order counts use `core` only.** Trend charts, `fct_daily_sales` "current"
+  views and the demand forecast filter on `is_core_window`.
+- Customer and seller lists, review text and all-time row counts use every period.
 
-### Caveat the rule does not fully fix
+### Rule 2: the outcome maturity flag, `is_outcome_mature`
 
 Censoring starts before the volume drop. Weeks w/c 08-06 and 08-13 already lose their
-slowest deliveries (the max lag falls from about 60–80 days to 44 and 29.5). The 95th
-percentile purchase-to-delivery time for Jan–Jul 2018 delivered orders is 31.1 days
-(median 10.1). Delivery-performance metrics such as on-time rate and average delivery time
-will look slightly better than reality for orders purchased in roughly the last 31 days
-before the as-of date. Proposed: show delivery KPIs on orders purchased up to
-**2018-07-19** (the as-of date minus 31 days) and label that on the dashboard. This is
-open question 2 in the PR.
+slowest deliveries. So delivery and review metrics (late rate, delivery days, review
+score, review answer lag) only count **core orders purchased at least N days before the
+as-of date**:
 
-### Evidence queries (ad hoc, not part of the generator)
+`is_outcome_mature = is_core_window AND purchase_date <= as_of_date - N`
+
+**N = 47 days.** It is the p99 of purchase-to-delivery time for delivered core orders,
+rounded up to a whole day:
+
+| Sample (delivered, `order_delivered_customer_date` present) | Orders | p50 | p90 | p95 | p99 | p99.9 | max |
+|---|---|---|---|---|---|---|---|
+| All core (default basis for N) | 95,033 | 10.3 | 23.1 | 29.3 | **46.1** | 83.5 | 209.6 |
+| Core purchased before 2018-05-01 (censoring check) | 70,851 | 11.3 | 24.9 | 31.7 | 48.4 | 93.0 | 209.6 |
+| Purchased 2018-01 to 2018-04 | 27,425 | 12.1 | 28.0 | 35.2 | 52.0 | 84.8 | 208.4 |
+
+Days, purchase timestamp to customer delivery timestamp.
+
+Reasoning:
+- p99 means that, for an order purchased N days before the as-of date, 99 out of 100
+  orders like it would already have delivered. The metric is close to final, and only the
+  slowest 1% can still change it.
+- Reviews add almost nothing on top. The p99 from delivery to review creation is 3.6 days,
+  and the p99 from purchase to review answer is 45.1 days, which is under N.
+- Going from p95 (N = 32) to p99 (N = 47) excludes another 2,559 core orders (8,472 →
+  11,031). That's an acceptable cost for a delivery-performance number that doesn't
+  flatter the last month.
+- **Known bias, kept visible:** the default sample includes recent orders that are
+  themselves censored, so it understates p99 slightly. On uncensored orders (before
+  2018-05-01) p99 is 48.4, so N would be 49. The difference is 411 orders (0.4% of core).
+  Rohit set the default as p99 of delivered core orders, so N = 47. A dbt test
+  (`assert_maturity_days_cover_p99`) recomputes p99 from the marts and fails if N falls
+  below it.
+
+Effect on core orders:
+
+| N | Mature through (purchase date) | Core orders excluded | % of core | Core orders mature |
+|---|---|---|---|---|
+| 32 (p95) | 2018-07-18 | 8,472 | 8.65% | 89,419 |
+| **47 (p99, in force)** | **2018-07-03** | **11,031** | **11.27%** | **86,860** |
+| 49 (uncensored p99) | 2018-07-01 | 11,442 | 11.69% | 86,449 |
+
+N is stored in `marts.meta_as_of` next to the as-of date. The dbt var
+`outcome_maturity_days` (in `pipelines/dbt/dbt_project.yml`) is its only source, so the
+API, chatbot and Power BI read the same value. Dashboards label delivery and review KPIs
+"orders purchased through 2018-07-03".
+
+### Evidence queries (ad hoc)
 
 Daily orders 2018-08-13..09-03, max timestamp per column, the review share, delivery lag by
-purchase week and the period sizes above were run with `psql` against `raw`. They become
-dbt tests and analyses once the rule is approved.
+purchase week, the period sizes and the N percentiles above were run with `psql` against
+`raw`. The period sizes, N's exclusion count and the p99 check are reproduced from the marts
+in section 7 and by dbt tests.

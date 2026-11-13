@@ -25,7 +25,7 @@ def test_report_counts_fixture_edge_cases(db_settings: PipelineSettings, tmp_pat
         report = dq_report.build(conn, db_settings, chart_path=chart)
         weeks = dq_report.weekly(conn)
     assert chart.stat().st_size > 10_000
-    assert sum(w.orders for w in weeks) == 20
+    assert sum(w.orders for w in weeks) == 24
     # Zero-order weeks are present, so the calendar is unbroken.
     assert all((b.week - a.week).days == 7 for a, b in itertools.pairwise(weeks))
     assert any(w.orders == 0 for w in weeks)

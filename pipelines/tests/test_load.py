@@ -89,10 +89,10 @@ def test_every_row_is_loaded_or_rejected(loaded: PipelineSettings) -> None:
     counts = {str(t): (int(str(r)), int(str(ok)), int(str(bad))) for t, r, ok, bad in rows}
     assert set(counts) == {spec.table for spec in TABLES}
     assert all(r == ok + bad for r, ok, bad in counts.values())
-    assert counts["olist_orders"] == (20, 20, 0)
-    assert counts["olist_order_items"] == (22, 21, 1)
+    assert counts["olist_orders"] == (24, 24, 0)
+    assert counts["olist_order_items"] == (26, 25, 1)
     assert counts["olist_sellers"] == (5, 4, 1)
-    assert counts["olist_order_reviews"] == (15, 15, 0)
+    assert counts["olist_order_reviews"] == (17, 17, 0)
     for spec in TABLES:
         (in_table,) = query(loaded, f"SELECT count(*) FROM raw.{spec.table}")[0]
         assert in_table == counts[spec.table][1]
@@ -116,7 +116,7 @@ def test_rejects_keep_reason_position_and_original_fields(loaded: PipelineSettin
         "FROM raw._load_rejects ORDER BY table_name",
     )
     assert rejects == [
-        ("olist_order_items", 22, 23, "price: not a number: 'abc'", "abc"),
+        ("olist_order_items", 26, 27, "price: not a number: 'abc'", "abc"),
         ("olist_sellers", 5, 6, "expected 4 fields, got 3", None),
     ]
 
@@ -162,7 +162,7 @@ def test_bad_header_fails_and_keeps_previous_data(loaded: PipelineSettings, tmp_
     orders.write_text(lines[0].replace("order_status", "status") + lines[1], encoding="utf-8")
     with pytest.raises(load.LoadError, match="header"):
         load.run(loaded, source=source, force=True)
-    assert query(loaded, "SELECT count(*) FROM raw.olist_orders") == [(20,)]
+    assert query(loaded, "SELECT count(*) FROM raw.olist_orders") == [(24,)]
     (status, error) = query(
         loaded,
         "SELECT status, error FROM raw._load_log WHERE table_name = 'olist_orders' "

@@ -126,7 +126,7 @@ jobs:
             SELECT count(*) FROM raw._load_rejects;
             SELECT count(*) FROM raw._load_log WHERE status = 'success'
               AND rows_read <> rows_loaded + rows_rejected;" | tee counts.txt
-          test "$(paste -sd, counts.txt)" = "20,2,0"
+          test "$(paste -sd, counts.txt)" = "24,2,0"
 
   web:
     name: Web (eslint, prettier, tsc, vitest, build)

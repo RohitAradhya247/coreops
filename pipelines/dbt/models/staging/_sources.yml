@@ -1,0 +1,18 @@
+version: 2
+sources:
+  - name: olist
+    schema: raw
+    description: >
+      The nine Olist CSVs, loaded unchanged by coreops_pipelines.load (source column names,
+      typed, plus _load_id / _source_row / _source_line / _loaded_at). Checked against the
+      committed manifest before every load.
+    tables:
+      - name: olist_orders
+      - name: olist_order_items
+      - name: olist_order_payments
+      - name: olist_order_reviews
+      - name: olist_customers
+      - name: olist_sellers
+      - name: olist_products
+      - name: olist_geolocation
+      - name: product_category_name_translation

@@ -1,0 +1,163 @@
+version: 2
+
+# One model per raw table: rename, cast, trim, lower-case enums, money columns end in _brl.
+# Structural tests (keys, nulls, FKs, enums) are hard errors.
+
+models:
+  - name: stg_olist__orders
+    description: One row per order. Timestamps are Brazil local time (the source gives no zone).
+    columns:
+      - name: order_id
+        data_tests: [unique, not_null]
+      - name: customer_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('stg_olist__customers'), field: customer_id}
+      - name: order_status
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [delivered, shipped, canceled, unavailable, invoiced, processing, created, approved]
+      - name: purchased_at
+        data_tests: [not_null]
+      - name: purchase_date
+        data_tests: [not_null]
+
+  - name: stg_olist__order_items
+    description: One row per item line in an order. price_brl and freight_brl are per item.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments: {combination_of_columns: [order_id, order_item_id]}
+    columns:
+      - name: order_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('stg_olist__orders'), field: order_id}
+      - name: product_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('stg_olist__products'), field: product_id}
+      - name: seller_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('stg_olist__sellers'), field: seller_id}
+      - name: price_brl
+        data_tests:
+          - not_null
+          - dbt_utils.expression_is_true:
+              arguments: {expression: "> 0"}
+      - name: freight_brl
+        data_tests:
+          - not_null
+          - dbt_utils.expression_is_true:
+              arguments: {expression: ">= 0"}
+
+  - name: stg_olist__order_payments
+    description: One row per payment on an order (an order can be split across payments).
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments: {combination_of_columns: [order_id, payment_sequential]}
+    columns:
+      - name: order_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('stg_olist__orders'), field: order_id}
+      - name: payment_type
+        data_tests:
+          - accepted_values:
+              arguments: {values: [credit_card, boleto, voucher, debit_card, not_defined]}
+      - name: payment_installments
+        data_tests:
+          - dbt_utils.expression_is_true:
+              arguments: {expression: ">= 0"}
+      - name: payment_value_brl
+        data_tests:
+          - not_null
+          - dbt_utils.expression_is_true:
+              arguments: {expression: ">= 0"}
+
+  - name: stg_olist__order_reviews
+    description: >
+      One row per (review_id, order_id). Neither column is unique on its own in the source:
+      some orders have several reviews and some review ids appear on several orders.
+      int_reviews__one_per_order picks one review per order.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments: {combination_of_columns: [review_id, order_id]}
+      - dbt_utils.expression_is_true:
+          arguments: {expression: "review_answered_at >= review_created_at"}
+    columns:
+      - name: order_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('stg_olist__orders'), field: order_id}
+      - name: review_score
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: [1, 2, 3, 4, 5], quote: false}
+
+  - name: stg_olist__customers
+    description: >
+      One row per customer_id, which Olist creates per order. customer_unique_id is the person.
+    columns:
+      - name: customer_id
+        data_tests: [unique, not_null]
+      - name: customer_unique_id
+        data_tests: [not_null]
+      - name: customer_zip_prefix
+        data_tests:
+          - not_null
+          - dbt_utils.expression_is_true:
+              arguments: {expression: "~ '^[0-9]{5}$'"}
+      - name: customer_state
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: "{{ var('brazil_uf_codes') }}"}
+
+  - name: stg_olist__sellers
+    columns:
+      - name: seller_id
+        data_tests: [unique, not_null]
+      - name: seller_zip_prefix
+        data_tests:
+          - not_null
+          - dbt_utils.expression_is_true:
+              arguments: {expression: "~ '^[0-9]{5}$'"}
+      - name: seller_state
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: "{{ var('brazil_uf_codes') }}"}
+
+  - name: stg_olist__products
+    description: Source typos fixed (product_name_length, product_description_length).
+    columns:
+      - name: product_id
+        data_tests: [unique, not_null]
+
+  - name: stg_olist__geolocation
+    description: Many rows per zip prefix; is_in_brazil_bbox flags points outside Brazil.
+    columns:
+      - name: zip_prefix
+        data_tests:
+          - not_null
+          - dbt_utils.expression_is_true:
+              arguments: {expression: "~ '^[0-9]{5}$'"}
+      - name: is_in_brazil_bbox
+        data_tests: [not_null]
+
+  - name: stg_olist__category_translation
+    columns:
+      - name: product_category_name
+        data_tests: [unique, not_null]
+      - name: product_category_name_english
+        data_tests: [not_null]

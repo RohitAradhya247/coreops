@@ -13,6 +13,8 @@ dependencies = [
   # kaggle 2.2.5 imports six but does not declare it.
   "six>=1.17",
   "matplotlib>=3.10",
+  "dbt-core>=1.12.7,<1.13",
+  "dbt-postgres>=1.11.0,<1.12",
 ]
 
 [tool.uv.sources]
