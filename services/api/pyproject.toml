@@ -1,0 +1,21 @@
+[project]
+name = "coreops-api"
+version = "0.0.1"
+description = "CoreOps FastAPI backend"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "coreops-core",
+  "fastapi>=0.120",
+  "uvicorn[standard]>=0.38",
+  "pydantic-settings>=2.11",
+  "sqlalchemy>=2.0.44",
+  "psycopg[binary]>=3.2",
+  "structlog>=25.4",
+]
+
+[tool.uv.sources]
+coreops-core = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.9,<0.14"]
+build-backend = "uv_build"
