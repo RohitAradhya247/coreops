@@ -22,7 +22,7 @@ Database tables for the app (users, audit log) are created by **Alembic migratio
 
 `coreops_api.setup` does three idempotent steps: roles, migrations, demo users. In docker-compose it runs as a one-shot `setup` container, and the API only starts after it succeeds. It is the only container that ever sees the owner and migrator passwords.
 
-**Placeholder secrets.** `.env.example` ships values like `change-me-app` so a fresh clone can start. The API and the setup command refuse to run if any secret still has its placeholder value, unless `ALLOW_PLACEHOLDER_SECRETS=true`, which only CI sets (its smoke test runs on `.env.example` as it is). The error names the variable and never prints the value.
+**Placeholder secrets.** `.env.example` ships values like `change-me-app` so a fresh clone can start. The API and the setup command refuse to run if any secret still has its placeholder value, unless `ALLOW_PLACEHOLDER_SECRETS=true`, which only CI sets (its smoke test runs on `.env.example` as it is). The error names the variable and never prints the value. This includes the database owner's password, which has a catch: Postgres only reads `POSTGRES_PASSWORD` when the data volume is first created. Changing it on an existing database therefore takes two steps, a new value in `.env` and an `ALTER ROLE` to match.
 
 ### 3. Passwords (`auth/passwords.py`)
 Passwords are stored as **argon2id hashes**, a slow, memory-hard function built to make guessing expensive. The hash string carries its own settings, so they can be strengthened later. When someone logs in with an email that doesn't exist, the code still checks the password against a dummy hash, so a wrong email and a wrong password take the same time and give the same message. Otherwise an attacker could time the response to find out which emails are real.
@@ -64,12 +64,15 @@ After 5 failed logins for one email within 15 minutes, or 20 from one IP address
 
 **The trade-off (accepted at plan approval).** Anyone who knows your email can lock you out for 15 minutes by typing wrong passwords on purpose. That's the price of making password guessing on one account slow. The lockout ends on its own, and attempts made while locked don't extend it. The per-IP limit softens it, because one machine can't spray failures across many accounts. It does not stop a distributed attacker using many IPs. Later options are a CAPTCHA after a few failures, or an admin unlock button.
 
-### 9. Errors, validation, CORS
+### 9. A row cap instead of paging, for chart data
+List endpoints (orders, reviews, ...) are paged. Sales series and summaries are not: they feed charts, and a chart drawn from page 1 of 2 shows wrong totals without anyone noticing. So these endpoints return everything, up to **1,000 rows**. Above that they answer 422 `too_many_rows`, saying how many rows the query would return and asking for a narrower filter. On the real data only one query goes over: sales by category × month for the whole window (1,245 rows). One year of it (715 rows) is fine.
+
+### 10. Errors, validation, CORS
 - Every error has the same shape: `{"error": {"code", "message", "request_id"}}`. The request id is also in the logs, so a user's error report can be traced. Stack traces never reach the client.
 - Query parameters are validated strictly: a misspelt filter (`windw=all`) is a 422 error. **Why:** a silently ignored filter returns the wrong numbers, and nobody notices.
 - CORS allows only the exact web origin, with no cookies.
 
-### 10. The contract test and the OpenAPI spec
+### 11. The contract test and the OpenAPI spec
 The API describes the mart tables column by column in code. If someone changes a dbt model, that description could silently drift. So CI, right after building the marts with dbt, runs a **contract test**: it compares every declared column and type with what Postgres actually has, then calls every endpoint as the real `coreops_app` role. Locally it passed against the full Olist data.
 
 FastAPI generates an OpenAPI spec from the code. It is committed at `docs/api/openapi.json`, and CI fails if it's out of date. Phase 3 will generate TypeScript types from it for the web app.
