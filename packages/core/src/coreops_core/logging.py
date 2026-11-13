@@ -1,4 +1,6 @@
-"""Structured (JSON) logging setup. Service code logs through structlog, never print()."""
+"""Structured (JSON) logging setup, shared by the API and the pipelines.
+
+Service code logs through structlog, never print()."""
 
 import logging
 
