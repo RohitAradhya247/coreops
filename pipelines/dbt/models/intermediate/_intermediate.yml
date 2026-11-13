@@ -1,0 +1,139 @@
+version: 2
+
+models:
+  - name: int_orders__windowed
+    description: >
+      The approved flags per order (dq-notes.md): window_period, is_core_window,
+      is_outcome_mature, is_gmv_eligible. The only model that applies the window macro.
+    columns:
+      - name: order_id
+        data_tests: [unique, not_null]
+      - name: window_period
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: [launch_2016, core, censored_tail_2018]}
+      - name: is_core_window
+        data_tests: [not_null]
+      - name: is_outcome_mature
+        data_tests: [not_null]
+      - name: is_gmv_eligible
+        data_tests: [not_null]
+
+  - name: int_products__categorised
+    columns:
+      - name: product_id
+        data_tests: [unique, not_null]
+      - name: category_en
+        data_tests: [not_null]
+      - name: category_source
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [olist_translation, coreops_override, no_category]
+                # 'untranslated' would mean a new category appeared that the seed doesn't cover.
+
+  - name: int_order_items__enriched
+    description: Items with category, seller and customer state and the order's flags.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments: {combination_of_columns: [order_id, order_item_id]}
+      - dbt_utils.equal_rowcount:
+          arguments: {compare_model: ref('stg_olist__order_items')}
+
+  - name: int_orders__totals
+    columns:
+      - name: order_id
+        data_tests: [unique, not_null]
+    data_tests:
+      - dbt_utils.equal_rowcount:
+          arguments: {compare_model: ref('stg_olist__orders')}
+
+  - name: int_orders__delivery
+    description: >
+      Timings per order. has_date_anomaly flags customer delivery before carrier pickup or
+      carrier pickup before purchase (real in the data, so a flag, not a failing test).
+    columns:
+      - name: order_id
+        data_tests: [unique, not_null]
+      - name: has_date_anomaly
+        data_tests: [not_null]
+
+  - name: int_reviews__one_per_order
+    description: Latest-answered review per order.
+    columns:
+      - name: order_id
+        data_tests: [unique, not_null]
+      - name: answer_lag_days
+        data_tests:
+          - dbt_utils.expression_is_true:
+              arguments: {expression: ">= 0"}
+
+  - name: int_geolocation__by_zip
+    columns:
+      - name: zip_prefix
+        data_tests: [unique, not_null]
+      - name: lat
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments: {min_value: -34, max_value: 6}
+
+unit_tests:
+  - name: window_and_maturity_boundaries
+    description: >
+      As-of 2018-08-19 and N = 47: core runs 2017-01-01..2018-08-19 inclusive, and outcomes are
+      mature for core purchases on or before 2018-07-03. Pinned here so the test checks the
+      logic, not whatever .env says.
+    model: int_orders__windowed
+    overrides:
+      env_vars: {COREOPS_AS_OF_DATE: "2018-08-19"}
+      vars: {core_window_start: "2017-01-01", outcome_maturity_days: 47}
+    given:
+      - input: ref('stg_olist__orders')
+        rows:
+          - {order_id: a, order_status: delivered, purchase_date: "2016-12-31"}
+          - {order_id: b, order_status: delivered, purchase_date: "2017-01-01"}
+          - {order_id: c, order_status: delivered, purchase_date: "2018-07-03"}
+          - {order_id: d, order_status: delivered, purchase_date: "2018-07-04"}
+          - {order_id: e, order_status: canceled, purchase_date: "2018-08-19"}
+          - {order_id: f, order_status: unavailable, purchase_date: "2018-08-20"}
+          - {order_id: g, order_status: shipped, purchase_date: "2018-10-17"}
+    expect:
+      rows:
+        - {order_id: a, window_period: launch_2016, is_core_window: false, is_outcome_mature: false, is_gmv_eligible: true}
+        - {order_id: b, window_period: core, is_core_window: true, is_outcome_mature: true, is_gmv_eligible: true}
+        - {order_id: c, window_period: core, is_core_window: true, is_outcome_mature: true, is_gmv_eligible: true}
+        - {order_id: d, window_period: core, is_core_window: true, is_outcome_mature: false, is_gmv_eligible: true}
+        - {order_id: e, window_period: core, is_core_window: true, is_outcome_mature: false, is_gmv_eligible: false}
+        - {order_id: f, window_period: censored_tail_2018, is_core_window: false, is_outcome_mature: false, is_gmv_eligible: false}
+        - {order_id: g, window_period: censored_tail_2018, is_core_window: false, is_outcome_mature: false, is_gmv_eligible: true}
+
+  - name: is_late_uses_calendar_days
+    description: >
+      Late = delivered on a later calendar date than the estimate. Same-day late in the evening
+      is on time; not delivered is NULL, not false.
+    model: int_orders__delivery
+    given:
+      - input: ref('stg_olist__orders')
+        rows:
+          - {order_id: on_day, purchased_at: "2018-01-01 10:00:00", delivered_to_customer_at: "2018-01-10 23:59:00", estimated_delivery_date: "2018-01-10"}
+          - {order_id: next_day, purchased_at: "2018-01-01 10:00:00", delivered_to_customer_at: "2018-01-11 00:01:00", estimated_delivery_date: "2018-01-10"}
+          - {order_id: open, purchased_at: "2018-01-01 10:00:00", delivered_to_customer_at: null, estimated_delivery_date: "2018-01-10"}
+    expect:
+      rows:
+        - {order_id: on_day, is_late: false, days_vs_estimate: 0}
+        - {order_id: next_day, is_late: true, days_vs_estimate: 1}
+        - {order_id: open, is_late: null, days_vs_estimate: null}
+
+  - name: latest_answered_review_wins
+    model: int_reviews__one_per_order
+    given:
+      - input: ref('stg_olist__order_reviews')
+        rows:
+          - {review_id: r1, order_id: o1, review_score: 3, review_created_at: "2018-05-03 00:00:00", review_answered_at: "2018-05-04 10:00:00"}
+          - {review_id: r2, order_id: o1, review_score: 4, review_created_at: "2018-05-10 00:00:00", review_answered_at: "2018-05-11 10:00:00"}
+          - {review_id: r3, order_id: o2, review_score: 1, review_created_at: "2018-05-01 00:00:00", review_answered_at: "2018-05-03 00:00:00"}
+    expect:
+      rows:
+        - {order_id: o1, review_id: r2, review_score: 4, reviews_on_order: 2, answer_lag_days: 1.42}
+        - {order_id: o2, review_id: r3, review_score: 1, reviews_on_order: 1, answer_lag_days: "2.00"}
