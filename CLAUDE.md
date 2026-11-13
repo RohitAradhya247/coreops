@@ -15,7 +15,7 @@ Rohit and a separate reviewer check every phase before the next one starts. Foll
 3. Never mark an acceptance criterion as passed unless you ran the check and can show the output.
 4. Never fake results. No hardcoded answers to eval questions, no mock data presented as real, no stubbed functions left without a clear `TODO(stub)` comment and a mention in the report.
 5. If a requirement is unclear, ask. Don't guess and carry on.
-6. Commit in small, logical steps with clear messages. One phase lives on its own branch (`phase-N-short-name`) until it's approved.
+6. Commit in small, logical steps with clear messages. One phase lives on its own branch (`phase-N-short-name`) until it's approved. Branches named `claude/*` are throwaway tool branches; the phase branches (and their PRs) are the record.
 7. Secrets go in `.env` only. `.env` is gitignored. Commit a `.env.example` with placeholder values.
 8. Raw data files are gitignored. Scripts download or load them.
 9. After each phase, write `docs/learning/phase-N.md`: a plain-language walkthrough of what was built, why each piece exists, how the pieces connect, and three or four points Rohit could use to explain it in an interview.
@@ -57,12 +57,12 @@ Rohit and a separate reviewer check every phase before the next one starts. Foll
 - Database: PostgreSQL 16 with pgvector
 - Transforms: dbt-core with dbt-postgres (staging → intermediate → marts)
 - Agents: LangGraph (or Pydantic AI if a phase plan argues for it)
-- LLM: Anthropic API behind a thin provider wrapper in `services/api/llm/` so the model can be swapped
+- LLM: Anthropic API behind a thin provider wrapper in `packages/core/llm/` (shared by the API and the agents) so the model can be swapped
 - Embeddings: open-source model run locally (e.g. bge-small via sentence-transformers)
 - Auth: JWT with roles `exec`, `analyst`, `support`, `admin`
 - Tooling: uv, ruff, mypy, pytest for Python. ESLint, Prettier, Vitest for the frontend
 - Containers: Docker and docker-compose for local dev
-- CI: GitHub Actions (lint, type-check, tests on every PR)
+- CI: GitHub Actions (lint, type-check, tests on push to `main` and on pull requests to `main`)
 - Cloud: Azure Container Apps, Azure Database for PostgreSQL, Azure Key Vault, infra as Bicep in `infra/`
 - BI: Power BI report built separately (Phase 6), embedded in the web app
 
@@ -73,6 +73,7 @@ coreops/
   apps/web/              Next.js frontend
   services/api/          FastAPI backend (auth, data API, chatbot, agent endpoints)
   services/agents/       Agent graphs, tools, verifier
+  packages/core/         Shared Python code used by api and agents (LLM wrapper in packages/core/llm/)
   pipelines/             Data loading scripts and dbt project
   evals/                 Chatbot and agent test sets, scoring scripts
   powerbi/               .pbix file and notes on the data model
@@ -84,6 +85,14 @@ coreops/
   CLAUDE.md
   README.md
 ```
+
+## Local ports
+
+OpsPilot runs on this machine on the default ports, so CoreOps uses different host ports, all read from `.env`:
+
+- Web: 3001
+- API: 8001
+- Postgres: 5433
 
 ## Data
 
@@ -97,17 +106,19 @@ coreops/
 - `docs/architecture.md` with a system diagram (Mermaid), module list and data flow
 - Repo layout above created, docker-compose brings up Postgres, API and web with one command
 - API `/health` returns 200, web home page loads
-- CI runs lint and tests on push and passes
+- CI runs lint and tests on push to `main` and on pull requests to `main`, and passes
 - `.env.example`, README skeleton, `.gitignore` in place
 
 ### Phase 1: Data platform
 - Load script pulls all Olist tables into a `raw` schema
 - dbt models for staging, intermediate and marts (orders, deliveries, customers, sellers, reviews, daily sales)
 - dbt tests on keys, nulls and accepted values, all passing
-- A data quality summary (row counts, null rates, rejected rows) written to `docs/phase-reports/`
+- A data quality summary (row counts, null rates, rejected rows) written to `docs/phase-reports/phase-1-data-quality.md`
+- One configured as-of date (a single setting) that every "current" metric, report and forecast uses
+- An explicit rule for the sparse Sep–Oct 2018 tail (trim, flag or keep), decided from the data with the evidence shown in the data quality summary
 
 ### Phase 2: Backend API and auth
-- Login, JWT, role-based access on every route
+- Login, JWT, role-based access on every route except `/health` and login
 - Read endpoints for each mart, with pagination and filters
 - Audit log table recording who called what and when
 - Tests cover auth failures and role restrictions
@@ -150,6 +161,17 @@ coreops/
 
 ### Phase 9 (optional upgrade): Shelf and product image CV
 - Scope to be agreed with Rohit before any work starts
+
+## Open decisions
+
+To be settled in the plan for the phase named, before that phase's code is written:
+
+- Kaggle download method: Kaggle API token vs manual download (Phase 1)
+- Embedding runtime: sentence-transformers vs a lighter runtime such as fastembed/ONNX (Phase 4)
+- Verifier: what counts as a claim to check, and its LLM cost (Phase 5)
+- Power BI embedding approach: Embedded capacity, Pro/PPU workspace, or fallback only (Phase 6)
+- Azure budget alert and teardown script (Phase 7)
+- EDGAR User-Agent contact email, supplied by Rohit (Phase 8)
 
 ## Coding standards
 

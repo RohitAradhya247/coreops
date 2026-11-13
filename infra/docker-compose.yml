@@ -1,0 +1,87 @@
+# Local development stack: Postgres + API + web.
+# Run from the repo root:  make up
+# (= docker compose -f infra/docker-compose.yml --env-file .env up --build)
+#
+# Host ports come from .env and default to 5433 / 8001 / 3001 so they never
+# collide with another project using the standard ports on the same machine.
+
+name: coreops
+
+services:
+  db:
+    image: pgvector/pgvector:0.8.2-pg16-trixie
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in .env}
+    ports:
+      - "${DB_HOST_PORT:-5433}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build:
+      context: ..
+      dockerfile: services/api/Dockerfile
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL in .env}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3001}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    # Dev: reload on source changes (the source is mounted below).
+    command:
+      - uvicorn
+      - --factory
+      - coreops_api.main:create_app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --reload
+      - --reload-dir
+      - /app/services/api/src
+      - --reload-dir
+      - /app/packages/core/src
+    ports:
+      - "${API_HOST_PORT:-8001}:8000"
+    volumes:
+      - ../services/api/src:/app/services/api/src:ro
+      - ../packages/core/src:/app/packages/core/src:ro
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    build:
+      context: ../apps/web
+      target: dev
+    environment:
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8001}
+    ports:
+      - "${WEB_HOST_PORT:-3001}:3000"
+    volumes:
+      - ../apps/web:/app
+      # Keep the container's own node_modules and build cache, not the host's.
+      - /app/node_modules
+      - /app/.next
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 10
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  pgdata:

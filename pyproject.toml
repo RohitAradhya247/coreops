@@ -1,0 +1,38 @@
+# uv workspace root. This file has no [project] of its own: it only ties the
+# Python packages together (one lockfile, one virtualenv) and holds shared
+# tool configuration.
+
+[tool.uv.workspace]
+members = ["services/api", "services/agents", "packages/core"]
+
+[dependency-groups]
+dev = [
+  "httpx2",
+  "mypy>=1.18",
+  "pytest>=8.4",
+  "ruff==0.17.5", # keep in step with .pre-commit-config.yaml
+]
+
+[tool.uv]
+required-version = ">=0.9"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "N", "SIM", "RUF"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["coreops_api", "coreops_core", "coreops_agents"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+plugins = ["pydantic.mypy"]
+mypy_path = ["services/api/src", "services/agents/src", "packages/core/src"]
+explicit_package_bases = true
+
+[tool.pytest.ini_options]
+testpaths = ["services/api/tests", "services/agents/tests", "packages/core/tests"]
+addopts = ["--import-mode=importlib", "-ra"]

@@ -1,0 +1,15 @@
+# Root build context (used by services/api/Dockerfile)
+.git
+.venv
+**/__pycache__
+**/.mypy_cache
+**/.ruff_cache
+**/.pytest_cache
+.env
+.env.*
+!.env.example
+data
+apps
+docs
+infra
+.claude
