@@ -28,7 +28,7 @@ from . import mart_fixture
 
 # Nothing listens on port 1, so connecting fails fast and deterministically.
 UNREACHABLE_DB = "postgresql+psycopg://nobody:nothing@127.0.0.1:1/none"
-TEST_JWT_SECRET = "test-jwt-secret-that-is-long-enough-for-hs256"
+TEST_JWT_SECRET = "test-jwt-secret-that-is-long-enough-for-hs256"  # gitleaks:allow (test value)
 
 
 def build_settings(**overrides: Any) -> Settings:
