@@ -31,7 +31,7 @@ test-web: ## Web tests
 lint: ## Lint and type-check everything
 	uv run ruff check .
 	uv run ruff format --check .
-	uv run mypy services packages pipelines
+	uv run mypy services packages pipelines conftest.py
 	$(WEB) lint
 	$(WEB) format:check
 	$(WEB) typecheck

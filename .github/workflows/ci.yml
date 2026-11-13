@@ -66,7 +66,7 @@ jobs:
       - run: uv sync --all-packages --frozen
       - run: uv run ruff check .
       - run: uv run ruff format --check .
-      - run: uv run mypy services packages pipelines
+      - run: uv run mypy services packages pipelines conftest.py
       - run: uv run pytest -v
 
   pipeline:
@@ -97,6 +97,7 @@ jobs:
       COREOPS_DBT_PASSWORD: ci-dbt
       COREOPS_APP_PASSWORD: ci-app
       COREOPS_CHATBOT_PASSWORD: ci-chatbot
+      COREOPS_MIGRATOR_PASSWORD: ci-migrator
       COREOPS_AS_OF_DATE: "2018-08-19"
       PGPASSWORD: ci
     steps:
