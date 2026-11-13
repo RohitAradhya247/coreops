@@ -3,7 +3,7 @@
 COMPOSE := docker compose -f infra/docker-compose.yml --env-file .env
 WEB     := pnpm --dir apps/web
 
-.PHONY: help up down logs ps test test-py test-web lint fmt db-up db-roles data-download data-load dq-report dbt-deps dbt-build dbt access-check
+.PHONY: help up down logs ps test test-py test-web lint fmt db-up db-roles data-download data-load dq-report dbt-deps dbt-build dbt access-check db-migrate seed-users api-setup
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
@@ -69,3 +69,14 @@ dq-report: ## Write docs/phase-reports/phase-1-data-quality.md from the raw sche
 
 access-check: ## Prove what coreops_chatbot_ro can and cannot do on the built marts
 	uv run python -m coreops_pipelines.access_check
+
+# --- API database setup (Phase 2). Run on the host against Postgres on DB_HOST_PORT. ---
+
+db-migrate: ## Apply the app-schema migrations (users, audit log) as coreops_migrator
+	uv run python -m coreops_api.setup migrate
+
+seed-users: ## Create or update the four demo users from DEMO_*_PASSWORD in .env
+	uv run python -m coreops_api.setup seed-users
+
+api-setup: ## Roles, migrations and demo users in one go (what the compose setup service runs)
+	uv run python -m coreops_api.setup all
