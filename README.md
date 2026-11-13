@@ -23,6 +23,23 @@ Host ports are non-default on purpose (another project uses the defaults on the 
 
 Other commands: `make down`, `make logs`, `make test`, `make lint`, `make fmt`. Run `make help` for the list.
 
+### Build the data warehouse (Phase 1)
+
+Put a Kaggle API token in `.env` (`KAGGLE_API_TOKEN`), or place `brazilian-ecommerce.zip` in `$DATA_DIR/olist/download/` yourself. Then:
+
+```bash
+make db-up           # Postgres only
+make db-roles        # coreops_dbt, coreops_app, coreops_chatbot_ro
+make data-download   # fetch + verify against the committed manifest
+make data-load       # CSVs -> raw (idempotent)
+make dbt-deps        # dbt_utils
+make dbt-build       # staging -> intermediate -> marts, with tests
+make access-check    # prove the chatbot role's limits
+make dq-report       # docs/phase-reports/phase-1-data-quality.md
+```
+
+Every "current" figure uses `COREOPS_AS_OF_DATE` (2018-08-19). The rules behind it are in the [data quality report](docs/phase-reports/phase-1-data-quality.md).
+
 ## Repo layout
 
 ```
@@ -30,7 +47,7 @@ apps/web/          Next.js frontend
 services/api/      FastAPI backend
 services/agents/   Agent graphs, tools, verifier (Phase 5)
 packages/core/     Shared Python code, including the LLM wrapper (Phase 4)
-pipelines/         Data loading and dbt (Phase 1)
+pipelines/         Olist download and load, dbt project, DQ report (Phase 1)
 evals/             Chatbot and agent eval sets (Phase 4+)
 powerbi/           Power BI model notes (Phase 6)
 infra/             docker-compose, Postgres init, Bicep (Phase 7)
