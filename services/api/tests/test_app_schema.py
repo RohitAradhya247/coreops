@@ -35,7 +35,8 @@ def test_app_schema_tables_belong_to_the_migrator(api_db: ApiTestDb) -> None:
 
 def test_app_role_can_read_users_and_stamp_last_login(api_db: ApiTestDb) -> None:
     with connect(api_db, "app") as conn:
-        assert conn.execute("SELECT count(*) FROM app.users").fetchone() == (4,)
+        rows = conn.execute("SELECT role FROM app.users WHERE email LIKE '%@coreops.example'")
+        assert sorted(str(r[0]) for r in rows) == ["admin", "analyst", "exec", "support"]
         conn.execute("UPDATE app.users SET last_login_at = now() WHERE role = 'exec'")
 
 

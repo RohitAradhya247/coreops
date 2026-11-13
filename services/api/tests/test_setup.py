@@ -28,7 +28,10 @@ def reseed(api_db: ApiTestDb) -> Iterator[None]:
 
 def test_one_active_demo_user_per_role(api_db: ApiTestDb) -> None:
     with psycopg.connect(api_db.conninfo("owner")) as conn:
-        rows = conn.execute("SELECT email, role, is_active FROM app.users ORDER BY role").fetchall()
+        rows = conn.execute(
+            "SELECT email, role, is_active FROM app.users "
+            "WHERE email LIKE '%%@coreops.example' ORDER BY role"
+        ).fetchall()
     assert rows == sorted(
         [(demo_email(role), role.value, True) for role in Role], key=lambda r: r[1]
     )

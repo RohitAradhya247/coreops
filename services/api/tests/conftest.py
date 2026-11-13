@@ -1,13 +1,26 @@
 """Shared fixtures for the API tests."""
 
+import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
+import psycopg
 import pytest
+from fastapi.testclient import TestClient
+from psycopg.rows import dict_row
 
+from coreops_api.auth.passwords import hash_password
+from coreops_api.auth.roles import Role
 from coreops_api.config import Settings
-from coreops_api.setup import SetupSettings, apply_roles, run_migrations, seed_users
+from coreops_api.main import create_app
+from coreops_api.setup import (
+    SetupSettings,
+    apply_roles,
+    demo_email,
+    run_migrations,
+    seed_users,
+)
 from coreops_core.testing import TEST_ROLE_NAMES, TEST_ROLE_PASSWORDS, PgServer
 
 # Nothing listens on port 1, so connecting fails fast and deterministically.
@@ -92,3 +105,58 @@ def api_db(pg_server: PgServer, fresh_database: Callable[[str], str]) -> ApiTest
     run_migrations(setup)
     seed_users(setup)
     return ApiTestDb(server=pg_server, name=name, setup=setup)
+
+
+ROLE_PASSWORDS: dict[Role, str] = {
+    Role.EXEC: TEST_DEMO_PASSWORDS["demo_exec_password"],
+    Role.ANALYST: TEST_DEMO_PASSWORDS["demo_analyst_password"],
+    Role.SUPPORT: TEST_DEMO_PASSWORDS["demo_support_password"],
+    Role.ADMIN: TEST_DEMO_PASSWORDS["demo_admin_password"],
+}
+
+
+def new_client(api_db: ApiTestDb, ip: str = "198.51.100.7", **overrides: Any) -> TestClient:
+    """A client for an app on the test database as coreops_test_app, from a given client IP."""
+    app = create_app(build_settings(database_url=api_db.app_url, **overrides))
+    return TestClient(app, client=(ip, 40000))
+
+
+@pytest.fixture
+def client(api_db: ApiTestDb) -> TestClient:
+    return new_client(api_db)
+
+
+def login(client: TestClient, email: str, password: str) -> str:
+    response = client.post("/v1/auth/login", data={"username": email, "password": password})
+    assert response.status_code == 200, response.text
+    token: str = response.json()["access_token"]
+    return token
+
+
+def bearer(token: str) -> dict[str, str]:
+    return {"Authorization": f"Bearer {token}"}
+
+
+@pytest.fixture(scope="session")
+def tokens(api_db: ApiTestDb) -> dict[Role, str]:
+    """One token per demo role, logged in once per session (from its own IP)."""
+    session_client = new_client(api_db, ip="198.51.100.250")
+    return {role: login(session_client, demo_email(role), ROLE_PASSWORDS[role]) for role in Role}
+
+
+def add_user(api_db: ApiTestDb, role: Role, password: str = "an-extra-user-password") -> str:
+    """Insert a throwaway user (unique email) as the migrator, for tests that change users."""
+    email = f"{role.value}-{uuid.uuid4().hex[:12]}@test.coreops.example"
+    with psycopg.connect(api_db.conninfo("migrator")) as conn:
+        conn.execute(
+            "INSERT INTO app.users (email, role, password_hash) VALUES (%s, %s, %s)",
+            (email, role.value, hash_password(password)),
+        )
+    return email
+
+
+def audit_rows(api_db: ApiTestDb, where: str, params: tuple[object, ...]) -> list[dict[str, Any]]:
+    with psycopg.connect(api_db.conninfo("owner"), row_factory=dict_row) as conn:
+        return conn.execute(
+            f"SELECT * FROM app.audit_log WHERE {where} ORDER BY id", params
+        ).fetchall()
