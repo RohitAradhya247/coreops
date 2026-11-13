@@ -25,6 +25,8 @@ There are three database users, each allowed only what it needs:
 - **`coreops_app`** is for the API, from Phase 2.
 - **`coreops_chatbot_ro`** can only read the marts, in read-only sessions with a 10-second query limit. It's the user the Phase 4 text-to-SQL chatbot will use, so even a bad LLM-written query can't change or delete data. `make access-check` proves this against the real tables.
 
+Postgres roles belong to the whole server, not to one database. So the tests create their own (`coreops_test_dbt`, `coreops_test_app`, `coreops_test_chatbot_ro`) and never touch the real ones. A final test proves it by comparing the real roles' password hashes before and after the run. The first version reused the real names and reset their passwords when run without `.env`; giving the tests their own roles fixed the cause.
+
 ### 4. dbt: three layers (`pipelines/dbt`)
 dbt is a tool where each model is a SQL `select`, and dbt works out the order to build them in and runs tests on the results.
 - **Staging** (views) cleans one raw table at a time: better names, correct types, a `_brl` suffix on money columns so the currency is never ambiguous, and fixes for source typos like `lenght`.
@@ -39,7 +41,7 @@ The data was collected up to roughly August–October 2018, but the last few wee
 Instead of deleting rows, every order gets flags:
 - **`window_period`:** `launch_2016` (a thin soft-launch period), `core` (2017-01-01 to the as-of date) or `censored_tail_2018`.
 - **The as-of date, 2018-08-19,** is "today" for every current metric. It's one setting, read with no default, so the build fails rather than quietly using the real current date.
-- **`is_outcome_mature`:** for delivery and review metrics you also have to wait for outcomes to happen. An order bought last week hasn't been delivered yet. So those metrics only count core orders purchased at least **N = 47 days** before the as-of date. N is the 99th percentile of delivery time (46.1 days, rounded up): 99 out of 100 such orders would already have arrived.
+- **`is_outcome_mature`:** for delivery and review metrics you also have to wait for outcomes to happen. An order bought last week hasn't been delivered yet. So those metrics only count core orders purchased at least **N = 49 days** before the as-of date. N is the 99th percentile of delivery time (48.4 days, rounded up): 99 out of 100 such orders would already have arrived. It's measured only on orders bought before 2018-05-01. Measuring on all orders would include recent ones whose slow deliveries haven't happened yet, which drags the percentile down (that version gave 47). Orders from before May had at least 122 days to arrive, and only 0.058% of them took longer.
 - **GMV** (gross merchandise value) is the sum of item prices for orders that weren't canceled or unavailable. Freight is kept separate, and payments aren't used because they include instalment interest.
 
 All of this is stored in one row, `marts.meta_as_of`, so the API, the chatbot and Power BI all read the same as-of date and N instead of re-deriving them.
@@ -64,7 +66,7 @@ marts --> (Phase 2 API, Phase 3 dashboards, Phase 4 chatbot as coreops_chatbot_r
 ```
 
 ## Points for an interview
-1. **"Flag, don't trim."** I found the 2018 tail was right-censored. The proof is that maximum delivery lag shrinks to near zero in the last weeks. Instead of deleting data, I added a window flag and an outcome-maturity flag. Totals still reconcile to the source, and each metric uses the right subset: GMV uses the core window, while delivery and review metrics wait N = 47 days (p99 of delivery time) for outcomes to land. Without that, late rate would look 0.2 points better than it is.
+1. **"Flag, don't trim."** I found the 2018 tail was right-censored. The proof is that maximum delivery lag shrinks to near zero in the last weeks. Instead of deleting data, I added a window flag and an outcome-maturity flag. Totals still reconcile to the source, and each metric uses the right subset: GMV uses the core window, while delivery and review metrics wait N = 49 days for outcomes to land. That's the p99 of delivery time, measured on an older reference period so censoring can't bias it. Without that, late rate would look 0.2 points better than it is.
 2. **One "today".** Every current metric uses one as-of date, stored in the database next to N. Nothing calls `now()`. Results are reproducible, and every consumer agrees on the same date.
 3. **Trust is built in layers.** Checksums catch a changed source. The loader can't silently drop rows (read = loaded + rejected). dbt tests catch broken keys. Reconciliations prove totals agree across models. Unit tests pin the exact date boundaries, and I checked they fail when the rule is broken.
 4. **Least privilege for an LLM.** The chatbot's database user can only read marts, in read-only sessions with a query timeout. A wrong or malicious generated query can't change data or see raw tables, and that's verified against the real tables.

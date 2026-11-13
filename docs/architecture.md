@@ -107,7 +107,7 @@ The three Python packages are members of one uv workspace (root `pyproject.toml`
    - Every order carries a `window_period`: `launch_2016`, `core` or `censored_tail_2018`.
    - GMV (`gmv_brl`) is item prices of orders that are not canceled or unavailable, with freight kept separate.
    - GMV and order counts use the core window only.
-   - Delivery and review metrics use `is_outcome_mature` only: core orders purchased at least N = 47 days before the as-of date.
+   - Delivery and review metrics use `is_outcome_mature` only: core orders purchased at least N = 49 days before the as-of date. N is the p99 of delivery time for delivered core orders purchased before 2018-05-01, an uncensored reference period.
    - `marts.meta_as_of` stores these values, so every consumer reads the same ones.
    dbt tests cover keys, nulls, FKs, enums and ranges. Singular tests reconcile counts and GMV across models, and dbt unit tests pin the window and maturity boundaries. All tests are hard errors.
 3. **Serve (Phase 2+).** The API reads only from `marts` (and `app`). Dashboards, the chatbot's SQL tool, the agents and Power BI all sit on the same marts, so every number has one source.
@@ -144,7 +144,7 @@ Phase 0 creates the `vector` extension and the `raw` and `app` schemas (`infra/p
 - `coreops_app` can `SELECT` on `marts` and owns `app`. The API switches to it in Phase 2.
 - `coreops_chatbot_ro` can only `SELECT` on `marts`, in read-only sessions with a 10 s statement timeout.
 
-Mart grants survive dbt's drop-and-recreate through `ALTER DEFAULT PRIVILEGES` plus a dbt `on-run-end` grant. `make access-check` proves the chatbot role's limits against the built marts. The `db` container gets `shm_size: 512mb`, because the 64 MB Docker default fails parallel queries during a dbt build.
+Mart grants survive dbt's drop-and-recreate through `ALTER DEFAULT PRIVILEGES` plus a dbt `on-run-end` grant. `make access-check` proves the chatbot role's limits against the built marts. The DB tests use their own roles (`coreops_test_*`) in their own database and never alter the real ones (roles are cluster-wide). The `db` container gets `shm_size: 512mb`, because the 64 MB Docker default fails parallel queries during a dbt build.
 
 ## 7. Local vs cloud
 

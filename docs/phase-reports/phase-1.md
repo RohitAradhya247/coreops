@@ -11,12 +11,12 @@ The Olist dataset now goes from Kaggle to tested marts with these commands:
 The approved tail rule is implemented as columns, so no order is deleted:
 - **As-of date:** `COREOPS_AS_OF_DATE=2018-08-19`.
 - **Window flag:** `window_period` is `launch_2016`, `core` or `censored_tail_2018` on every order.
-- **Maturity flag:** `is_outcome_mature` marks core orders purchased at least N = 47 days before the as-of date. N is the p99 of purchase-to-delivery days.
+- **Maturity flag:** `is_outcome_mature` marks core orders purchased at least N = 49 days before the as-of date. N is the p99 of purchase-to-delivery days for delivered core orders purchased before 2018-05-01, a reference period chosen so the estimate isn't biased by censoring.
 - **What uses which:** GMV and order counts use `core`; delivery and review metrics use mature orders only.
 - **One source for consumers:** all of these values sit in `marts.meta_as_of`.
 
 ## Files added or changed
-Compared with `main` (101 files, including the 9 fixture CSVs):
+Compared with `main` (including the 9 fixture CSVs):
 - **Pipelines package** `pipelines/src/coreops_pipelines/`:
   - `config.py`: settings, the only `.env` reader
   - `download.py`, `manifest.py`, `olist_manifest.json`: download and checksums
@@ -25,7 +25,7 @@ Compared with `main` (101 files, including the 9 fixture CSVs):
   - `dbt_run.py`: dbt wrapper
   - `access_check.py`: chatbot role probes
   - `dq_report.py`, `dq_models.py`: DQ report
-- **Tests** `pipelines/tests/`: `conftest.py`, `test_config.py`, `test_csvread.py`, `test_download.py`, `test_load.py`, `test_roles.py`, `test_dq_report.py`, `test_dbt_run.py`, `test_access_check.py`, plus `fixtures/make_olist_fixtures.py` and `fixtures/olist/*.csv` (synthetic)
+- **Tests** `pipelines/tests/`: `conftest.py` (test database and `coreops_test_*` roles), `test_config.py`, `test_csvread.py`, `test_download.py`, `test_load.py`, `test_roles.py`, `test_real_roles.py`, `test_dq_report.py`, `test_dbt_run.py`, `test_access_check.py`, plus `fixtures/make_olist_fixtures.py` and `fixtures/olist/*.csv` (synthetic)
 - **dbt project** `pipelines/dbt/`:
   - `dbt_project.yml`, `profiles.yml`, `packages.yml`, `package-lock.yml`
   - `macros/`: `as_of_date`, `window_period`, `generate_schema_name`, `grant_marts_select`
@@ -35,6 +35,7 @@ Compared with `main` (101 files, including the 9 fixture CSVs):
 - **Docs**:
   - `docs/phase-reports/phase-1-data-quality.md`, `docs/phase-reports/phase-1/dq-notes.md`, `docs/phase-reports/phase-1/orders-per-week.png`
   - `docs/architecture.md` (status updated), `docs/learning/phase-1.md`, this report
+  - `docs/plans/phase-0.md` and `docs/plans/phase-1.md` (the plans, copied into the repo)
   - `README.md`, `pipelines/README.md`
 - **Infra and config**:
   - `infra/github/branch-protection.json` (5 required checks) and `infra/github/README.md`
@@ -61,12 +62,12 @@ TEST_DATABASE_URL="postgresql+psycopg://coreops:<POSTGRES_PASSWORD>@localhost:54
 
 ## Tests
 All run on 2026-11-13 against the real dataset unless noted.
-- `uv run pytest -q` with `TEST_DATABASE_URL` set → **71 passed**. The same suite with `.env` moved aside (as CI sees it) → **71 passed**. Role passwords were restored with `make db-roles` afterwards (see Shortcuts).
+- `uv run pytest -q` with `TEST_DATABASE_URL` set → **74 passed**. The same suite with `.env` moved aside (as CI sees it) → **74 passed**. `make access-check` still passed straight afterwards with no `make db-roles`, so the real roles were untouched.
 - `make dbt-build` (real data) → `Done. PASS=151 WARN=0 ERROR=0 SKIP=0 TOTAL=151`. That is 27 models, 1 seed, 119 data tests, 3 unit tests and 1 on-run-end grant.
 - `make dbt-build` on the synthetic fixtures → `PASS=151 ... ERROR=0`. This ran locally against `coreops_pipelines_test` and in CI.
-- `uv run ruff check .` → `All checks passed!`. `uv run ruff format --check .` → `49 files already formatted`. `uv run mypy services packages pipelines` → `Success: no issues found in 35 source files`.
+- `uv run ruff check .` → `All checks passed!`. `uv run ruff format --check .` → `54 files already formatted`. `uv run mypy services packages pipelines` → `Success: no issues found in 36 source files`.
 - `pnpm test` (web, unchanged this phase) → `Tests 7 passed (7)`.
-- CI on `5579b52` (commit 9): all five checks passed, and the data job's new steps ran: dbt deps, dbt build, meta_as_of counts, chatbot access. Commits 10 and 11 are pushed with this report. Their CI result is in the PR, not here.
+- CI on `5579b52` (commit 9) and on `1eb6546` (commit 11): all five checks passed. The data job's dbt steps ran on both: dbt deps, dbt build, meta_as_of counts, chatbot access. The review fixes (N = 49, test roles, plans, this update) are pushed with this report; their CI result is in the PR.
 
 ## Acceptance criteria
 - **[PASS]** Load script pulls all Olist tables into a `raw` schema. Evidence: `make data-download` → `olist_files_verified` (9 files, zip SHA-256 `967e41e0…deca784`, obtained via the Kaggle API). A forced load → 9 tables loaded, 1,550,922 rows, `raw._load_rejects` = 0.
@@ -92,30 +93,36 @@ All run on 2026-11-13 against the real dataset unless noted.
   - The rule is implemented in `int_orders__windowed`.
   - The boundaries are pinned by the unit test `window_and_maturity_boundaries`. Breaking `<=` to `<` in the macro made it fail; restored, it passes.
 - **[PASS]** Maturity flag, added at approval:
-  - N = 47 is derived from p99 = 46.1 over 95,033 delivered core orders.
-  - It excludes 11,031 core orders (11.27%) and is stored in `meta_as_of`.
-  - `assert_maturity_days_cover_p99` fails with `--vars '{outcome_maturity_days: 40}'` and passes at 47.
-  - Effect in section 7: late rate is 6.85% on all core orders and 7.05% on mature ones; average delivery is 12.63 days and 13.13 days.
+  - N = 49 is derived from p99 = 48.4 over 70,851 delivered core orders purchased 2017-01-01 to before 2018-05-01 (the reference period). Only 41 of them (0.058%) took longer than the 122 days between the end of the reference period and the end of the data, so the sample isn't missing anything that matters to p99.
+  - Outcomes count purchases through 2018-07-01, which excludes 11,442 core orders (11.69%). N, the reference period and the basis are stored in `meta_as_of`.
+  - `assert_maturity_days_cover_p99` recomputes p99 over the reference period; it fails with `--vars '{outcome_maturity_days: 48}'` and passes at 49.
+  - The boundary unit test now pins 2018-07-01 as mature and 2018-07-02 as not. Shifting the cut by one day in the macro made it fail; restored, it passes.
+  - Effect in section 7: late rate is 6.85% on all core orders and 7.07% on mature ones; average delivery is 12.63 days and 13.16 days.
 - **[PASS]** Postgres roles. Evidence: `make access-check` against the real marts → 7 of 7 probes as expected. The chatbot role reads `marts.fct_orders` (99,441 rows); INSERT and CREATE are refused ("read-only transaction"); `raw`, `staging` and `intermediate` give "permission denied". The privilege-level tests are in `test_roles.py`.
+- **[PASS]** The tests never touch the real roles. They run as `coreops_test_dbt`, `coreops_test_app` and `coreops_test_chatbot_ro` in a test database recreated each session. Evidence:
+  - `test_real_roles_untouched` runs last and compares the real roles' password verifiers, attributes and settings with the start of the run: it passed.
+  - A separate before/after hash check outside pytest showed the same.
+  - Pointing the tests at `coreops_dbt` on purpose made it fail with "real roles changed during the test run: ['coreops_dbt']". The real role was then restored with `make db-roles`.
 - **[PASS]** CI runs the data pipeline on fixtures. Evidence: the data job on `5579b52` succeeded, including `dbt build` and the check `meta_as_of = 24,1,19,4,15,4`.
 - **[FAIL]** Branch protection applied to `main`. The JSON now lists all five required checks, but it can't be applied: the private repo on the free plan returns 403. Known since the plan; waiting on GitHub Pro.
 
 ## Shortcuts, stubs or anything faked
 - No faked data or results. The fixtures under `pipelines/tests/fixtures/olist/` are synthetic and labelled as such; every real-data number comes from the Kaggle download.
-- **N carries a small, known bias.** It's computed on all delivered core orders, as you specified, and recent orders in that sample are censored themselves. On uncensored orders (purchased before 2018-05-01) p99 is 48.4, which would make N = 49 and exclude 411 more orders. This is documented in `dq-notes.md`, not hidden.
+- **N's reference period is fixed, not rolling.** N comes from purchases 2017-01 to 2018-04. Jan–Apr 2018 alone has p99 = 52.0, so recent deliveries were slower than the reference average; N = 49 is not a worst case. The p99 test recomputes it on every build but won't notice a later slowdown outside the reference period.
 - **Delivery route uses the first seller.** `fct_deliveries` takes the route from the order's first item's seller. Orders with several sellers (`seller_count > 1`) get one route.
 - **Geolocation isn't joined to any mart yet.** `int_geolocation__by_zip` is built, but customers and sellers carry state and city only; 157 customer zip prefixes have no point.
-- **The p99 test can't fire on the fixtures.** It returns nothing when there are fewer than 1,000 delivered core orders, so it is only a real check on the full data.
+- **The p99 test can't fire on the fixtures.** It returns nothing when there are fewer than 1,000 delivered reference-period orders, so it is only a real check on the full data.
 - **No `built_at` in `meta_as_of`.** It would need `now()`; dbt's `run_results.json` records build time instead.
-- **Local test hazard, found this phase.** Running the DB tests without `.env` against local Postgres resets the cluster-wide role passwords to CI defaults. I hit this once and restored them with `make db-roles`. It's documented in `pipelines/README.md` but not fixed.
 - **Infra change outside the plan.** `shm_size: 512mb` on the db container. Docker's 64 MB default made a 4-thread dbt build fail with "could not resize shared memory segment".
+- **Fixed in review: the test-role hazard.** Earlier, running the DB tests without `.env` reset the real roles' passwords, which happened twice during the phase and was restored with `make db-roles` each time. Fixed at the cause with separate test roles; the README warning is removed.
 - No `TODO(stub)` added in Phase 1.
 
 ## Open questions for Rohit
-1. **N = 47 or 49?** p99 over all delivered core orders gives 47; p99 over uncensored orders gives 49 (411 more orders excluded). I kept your default, 47.
-2. **Local test hazard:** should the role-password reset be fixed? For example, the tests could refuse to change role passwords when no `.env` is present and the target isn't CI.
-3. **Branch protection:** is GitHub Pro through the Student Pack active yet? I'll leave applying the JSON to you once it is.
-4. **The PR:** it's still a draft. Shall I mark it ready for review once the reviewer has read this report?
+None. Settled at review on 2026-11-13:
+- N = 49 from the uncensored reference period.
+- The tests get their own roles.
+- Branch protection stays FAIL until you apply it with GitHub Pro.
+- You'll mark PR #2 ready yourself after your own checks.
 
 ## Suggested next step
-Review and merge PR #2. Then Phase 2 (API and auth) can read `marts` as `coreops_app`, with `meta_as_of` as the API's source for the as-of date and N.
+After your checks, mark PR #2 ready and merge it. Then Phase 2 (API and auth) can read `marts` as `coreops_app`, with `meta_as_of` as the API's source for the as-of date and N.
