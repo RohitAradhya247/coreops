@@ -3,7 +3,7 @@
 Usage:
     uv run python -m coreops_pipelines.roles      (or: make db-roles)
 
-Roles (passwords come from .env):
+Roles (names from PipelineSettings, real defaults below; passwords from .env):
 - coreops_dbt         owns raw, staging, intermediate, marts. Used by the loader and dbt.
 - coreops_app         owns the app schema; SELECT on marts. Used by the API (from Phase 2).
 - coreops_chatbot_ro  SELECT on marts only, read-only sessions, 10 s statement timeout.
@@ -28,10 +28,6 @@ from coreops_pipelines.config import PipelineSettings
 
 log = structlog.get_logger(__name__)
 
-DBT_ROLE = "coreops_dbt"
-APP_ROLE = "coreops_app"
-CHATBOT_ROLE = "coreops_chatbot_ro"
-
 WAREHOUSE_SCHEMAS = ("raw", "staging", "intermediate", "marts")
 APP_SCHEMA = "app"
 CHATBOT_STATEMENT_TIMEOUT = "10s"
@@ -43,11 +39,25 @@ class RoleSpec:
     password: SecretStr
 
 
+@dataclass(frozen=True)
+class RoleNames:
+    dbt: str
+    app: str
+    chatbot: str
+
+    @classmethod
+    def from_settings(cls, settings: PipelineSettings) -> "RoleNames":
+        return cls(
+            settings.coreops_dbt_role, settings.coreops_app_role, settings.coreops_chatbot_role
+        )
+
+
 def role_specs(settings: PipelineSettings) -> list[RoleSpec]:
+    names = RoleNames.from_settings(settings)
     return [
-        RoleSpec(DBT_ROLE, settings.coreops_dbt_password),
-        RoleSpec(APP_ROLE, settings.coreops_app_password),
-        RoleSpec(CHATBOT_ROLE, settings.coreops_chatbot_password),
+        RoleSpec(names.dbt, settings.coreops_dbt_password),
+        RoleSpec(names.app, settings.coreops_app_password),
+        RoleSpec(names.chatbot, settings.coreops_chatbot_password),
     ]
 
 
@@ -66,10 +76,10 @@ def upsert_role(cur: psycopg.Cursor[tuple[object, ...]], role: RoleSpec) -> None
     log.info("role_upserted", role=role.name, action=verb.lower())
 
 
-def statements(database: str) -> list[sql.Composed]:
+def statements(database: str, names: RoleNames) -> list[sql.Composed]:
     """Every schema, ownership and grant statement, in order. All are idempotent."""
     ident = sql.Identifier
-    db, dbt, app, bot = ident(database), ident(DBT_ROLE), ident(APP_ROLE), ident(CHATBOT_ROLE)
+    db, dbt, app, bot = ident(database), ident(names.dbt), ident(names.app), ident(names.chatbot)
     out: list[sql.Composed] = [
         # Nobody gets database-wide extras by default; each role is granted what it needs.
         sql.SQL("REVOKE TEMPORARY ON DATABASE {} FROM PUBLIC").format(db),
@@ -106,7 +116,7 @@ def apply(settings: PipelineSettings) -> None:
     with psycopg.connect(settings.owner_conninfo()) as conn, conn.cursor() as cur:
         for role in role_specs(settings):
             upsert_role(cur, role)
-        for statement in statements(settings.postgres_db):
+        for statement in statements(settings.postgres_db, RoleNames.from_settings(settings)):
             cur.execute(statement)
     log.info("roles_and_grants_applied", database=settings.postgres_db)
 

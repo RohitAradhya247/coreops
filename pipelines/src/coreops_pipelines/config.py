@@ -29,6 +29,12 @@ class PipelineSettings(BaseSettings):
     coreops_app_password: SecretStr
     coreops_chatbot_password: SecretStr
 
+    # Role names. The defaults are the real roles; only the tests set other names
+    # (coreops_test_*), because roles are cluster-wide and the tests must never alter these.
+    coreops_dbt_role: str = "coreops_dbt"
+    coreops_app_role: str = "coreops_app"
+    coreops_chatbot_role: str = "coreops_chatbot_ro"
+
     # Kaggle credentials. Either the newer single token or the legacy username + key.
     kaggle_api_token: SecretStr | None = None
     kaggle_username: str | None = None
@@ -66,4 +72,7 @@ class PipelineSettings(BaseSettings):
         return self.conninfo(self.postgres_user, self.postgres_password)
 
     def dbt_conninfo(self) -> str:
-        return self.conninfo("coreops_dbt", self.coreops_dbt_password)
+        return self.conninfo(self.coreops_dbt_role, self.coreops_dbt_password)
+
+    def chatbot_conninfo(self) -> str:
+        return self.conninfo(self.coreops_chatbot_role, self.coreops_chatbot_password)

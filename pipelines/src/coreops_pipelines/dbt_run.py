@@ -43,7 +43,10 @@ def dbt_env(settings: PipelineSettings, base: dict[str, str] | None = None) -> d
             "DBT_HOST": settings.db_host,
             "DBT_PORT": str(settings.db_host_port),
             "DBT_DBNAME": settings.postgres_db,
-            "DBT_USER": "coreops_dbt",
+            "DBT_USER": settings.coreops_dbt_role,
+            # Read by macros/grant_marts_select.sql (the on-run-end grant backstop).
+            "COREOPS_APP_ROLE": settings.coreops_app_role,
+            "COREOPS_CHATBOT_ROLE": settings.coreops_chatbot_role,
             "DBT_PASSWORD": settings.coreops_dbt_password.get_secret_value(),
             "COREOPS_AS_OF_DATE": settings.coreops_as_of_date.isoformat(),
             "DBT_PROFILES_DIR": str(DBT_PROJECT_DIR),

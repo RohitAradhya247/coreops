@@ -3,7 +3,7 @@
 Usage:
     uv run python -m coreops_pipelines.access_check      (or: make access-check)
 
-Run after `make dbt-build`. Each probe runs as coreops_chatbot_ro in its own
+Run after `make dbt-build`. Each probe runs as the chatbot role (coreops_chatbot_ro) in its own
 transaction, which is rolled back. Logs one line per probe and exits non-zero
 if any probe behaves differently from what it should (a SELECT on a mart that
 fails, or a write or a read outside marts that succeeds).
@@ -16,7 +16,6 @@ import structlog
 
 from coreops_core.logging import configure_logging
 from coreops_pipelines.config import PipelineSettings
-from coreops_pipelines.roles import CHATBOT_ROLE
 
 log = structlog.get_logger(__name__)
 
@@ -67,8 +66,7 @@ def run_probe(conn: psycopg.Connection[tuple[object, ...]], probe: Probe) -> Pro
 
 
 def run(settings: PipelineSettings) -> list[ProbeResult]:
-    conninfo = settings.conninfo(CHATBOT_ROLE, settings.coreops_chatbot_password)
-    with psycopg.connect(conninfo, autocommit=True) as conn:
+    with psycopg.connect(settings.chatbot_conninfo(), autocommit=True) as conn:
         return [run_probe(conn, probe) for probe in PROBES]
 
 
@@ -86,9 +84,9 @@ def main() -> None:
         )
     failures = [r.probe.label for r in results if not r.as_expected]
     if failures:
-        log.error("access_check_failed", role=CHATBOT_ROLE, failures=failures)
+        log.error("access_check_failed", role=settings.coreops_chatbot_role, failures=failures)
         raise SystemExit(1)
-    log.info("access_check_passed", role=CHATBOT_ROLE, probes=len(results))
+    log.info("access_check_passed", role=settings.coreops_chatbot_role, probes=len(results))
 
 
 if __name__ == "__main__":

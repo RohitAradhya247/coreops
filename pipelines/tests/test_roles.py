@@ -7,7 +7,7 @@ import pytest
 from psycopg import errors
 
 from coreops_pipelines.config import PipelineSettings
-from coreops_pipelines.roles import APP_ROLE, CHATBOT_ROLE, DBT_ROLE, apply
+from coreops_pipelines.roles import RoleNames, apply
 
 PROBE = "zz_roles_test_probe"
 
@@ -28,17 +28,25 @@ def roles_applied(db_settings: PipelineSettings) -> Iterator[PipelineSettings]:
         conn.execute(f"DROP TABLE IF EXISTS raw.{PROBE}")
 
 
-def connect_as(settings: PipelineSettings, role: str) -> psycopg.Connection[tuple[object, ...]]:
-    password = {
-        DBT_ROLE: settings.coreops_dbt_password,
-        APP_ROLE: settings.coreops_app_password,
-        CHATBOT_ROLE: settings.coreops_chatbot_password,
-    }[role]
+def connect_as(settings: PipelineSettings, which: str) -> psycopg.Connection[tuple[object, ...]]:
+    """Connect as the dbt, app or chatbot role configured in settings (the test roles)."""
+    names = RoleNames.from_settings(settings)
+    role, password = {
+        "dbt": (names.dbt, settings.coreops_dbt_password),
+        "app": (names.app, settings.coreops_app_password),
+        "chatbot": (names.chatbot, settings.coreops_chatbot_password),
+    }[which]
     return psycopg.connect(settings.conninfo(role, password), autocommit=True)
 
 
+def test_db_tests_use_their_own_roles(db_settings: PipelineSettings) -> None:
+    assert RoleNames.from_settings(db_settings) == RoleNames(
+        "coreops_test_dbt", "coreops_test_app", "coreops_test_chatbot_ro"
+    )
+
+
 def test_chatbot_can_read_marts_created_later_by_dbt(roles_applied: PipelineSettings) -> None:
-    with connect_as(roles_applied, CHATBOT_ROLE) as conn:
+    with connect_as(roles_applied, "chatbot") as conn:
         assert conn.execute(f"SELECT n FROM marts.{PROBE}").fetchall() == [(1,)]
 
 
@@ -55,20 +63,20 @@ def test_chatbot_cannot_write_or_leave_marts(
     roles_applied: PipelineSettings, statement: str
 ) -> None:
     with (
-        connect_as(roles_applied, CHATBOT_ROLE) as conn,
+        connect_as(roles_applied, "chatbot") as conn,
         pytest.raises((errors.InsufficientPrivilege, errors.ReadOnlySqlTransaction)),
     ):
         conn.execute(statement)
 
 
 def test_chatbot_sessions_are_read_only_with_a_timeout(roles_applied: PipelineSettings) -> None:
-    with connect_as(roles_applied, CHATBOT_ROLE) as conn:
+    with connect_as(roles_applied, "chatbot") as conn:
         assert conn.execute("SHOW default_transaction_read_only").fetchone() == ("on",)
         assert conn.execute("SHOW statement_timeout").fetchone() == ("10s",)
 
 
 def test_app_reads_marts_owns_app_and_cannot_touch_raw(roles_applied: PipelineSettings) -> None:
-    with connect_as(roles_applied, APP_ROLE) as conn:
+    with connect_as(roles_applied, "app") as conn:
         assert conn.execute(f"SELECT count(*) FROM marts.{PROBE}").fetchone() == (1,)
         conn.execute("CREATE TABLE IF NOT EXISTS app.zz_probe (n int)")
         conn.execute("DROP TABLE app.zz_probe")
@@ -77,9 +85,10 @@ def test_app_reads_marts_owns_app_and_cannot_touch_raw(roles_applied: PipelineSe
 
 
 def test_dbt_owns_the_warehouse_schemas(roles_applied: PipelineSettings) -> None:
-    with connect_as(roles_applied, DBT_ROLE) as conn:
+    with connect_as(roles_applied, "dbt") as conn:
         owners = conn.execute(
             "SELECT nspname, pg_get_userbyid(nspowner) FROM pg_namespace "
             "WHERE nspname IN ('raw', 'staging', 'intermediate', 'marts') ORDER BY 1"
         ).fetchall()
-    assert owners == [(s, DBT_ROLE) for s in ("intermediate", "marts", "raw", "staging")]
+    dbt = roles_applied.coreops_dbt_role
+    assert owners == [(s, dbt) for s in ("intermediate", "marts", "raw", "staging")]

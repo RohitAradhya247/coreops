@@ -26,6 +26,24 @@ def test_env_carries_connection_and_as_of_date(make_settings: MakeSettings) -> N
     assert env["DBT_PASSWORD"] == settings.coreops_dbt_password.get_secret_value()
     assert env["DBT_PROFILES_DIR"] == str(DBT_PROJECT_DIR)
     assert env["PATH"] == "/usr/bin"  # the caller's environment is kept
+    # Role names for the on-run-end grant macro come from settings too.
+    assert (env["COREOPS_APP_ROLE"], env["COREOPS_CHATBOT_ROLE"]) == (
+        "coreops_app",
+        "coreops_chatbot_ro",
+    )
+
+
+def test_env_follows_configured_role_names(make_settings: MakeSettings) -> None:
+    settings = make_settings(
+        coreops_as_of_date=date(2018, 8, 19),
+        coreops_dbt_role="coreops_test_dbt",
+        coreops_app_role="coreops_test_app",
+        coreops_chatbot_role="coreops_test_chatbot_ro",
+    )
+    env = dbt_env(settings, base={})
+    assert env["DBT_USER"] == "coreops_test_dbt"
+    assert env["COREOPS_APP_ROLE"] == "coreops_test_app"
+    assert env["COREOPS_CHATBOT_ROLE"] == "coreops_test_chatbot_ro"
 
 
 def test_password_is_never_on_the_command_line(make_settings: MakeSettings) -> None:

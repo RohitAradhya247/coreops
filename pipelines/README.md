@@ -7,7 +7,7 @@ against Postgres on `localhost:$DB_HOST_PORT`; settings come from the repo's `.e
 | Module / folder | What it does | Make target |
 |---|---|---|
 | `download.py`, `manifest.py`, `olist_manifest.json` | Fetch the Kaggle zip (or use one placed by hand), check its members, verify every CSV against the committed manifest | `make data-download` |
-| `roles.py` | Create or update `coreops_dbt`, `coreops_app`, `coreops_chatbot_ro`, schemas and grants (idempotent) | `make db-roles` |
+| `roles.py` | Create or update `coreops_dbt`, `coreops_app`, `coreops_chatbot_ro` (names are settings, so tests use their own), schemas and grants (idempotent) | `make db-roles` |
 | `load.py`, `olist.py`, `csvread.py` | CSVs → `raw`, one transaction per table, rejects and load log, skip unchanged files | `make data-load` |
 | `dbt_run.py`, `dbt/` | Run dbt with the as-of date and credentials from `.env` (refuses without `COREOPS_AS_OF_DATE`) | `make dbt-build`, `make dbt ARGS=...` |
 | `access_check.py` | Prove what the chatbot role can and cannot do on the built marts | `make access-check` |
@@ -25,11 +25,12 @@ against Postgres on `localhost:$DB_HOST_PORT`; settings come from the repo's `.e
 - Business-rule vars (`core_window_start`, `outcome_maturity_days`) are in `dbt_project.yml`;
   the as-of date is only ever read from `COREOPS_AS_OF_DATE`
 
-## Local test caveat
+## Test isolation
 
-Postgres roles are cluster-wide. The DB tests set role passwords from `.env` when it exists
-and from CI defaults when it doesn't. If you run the tests **without** `.env` against your
-local Postgres (to mimic CI), run `make db-roles` afterwards to restore the passwords.
+The DB tests (need `TEST_DATABASE_URL`) run in their own database (`<name>_pipelines_test`,
+recreated each session) under their own roles (`coreops_test_dbt`, `coreops_test_app`,
+`coreops_test_chatbot_ro`). Roles are cluster-wide, so the real roles are never created,
+altered or dropped by a test; `test_real_roles_untouched` runs last and proves it.
 
 ## Later phases
 
