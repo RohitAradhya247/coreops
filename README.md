@@ -1,0 +1,55 @@
+# CoreOps
+
+An AI operations platform for one fictional mid-size e-commerce company, built on real public data (the Olist Brazilian e-commerce dataset). One place for the company's data, dashboards, a chatbot and AI agents that handle day-to-day work.
+
+> **Status: Phase 0 (scaffold).** The repo layout, local stack and CI exist. There is no data, auth, dashboard, chatbot or agent yet. See [docs/architecture.md](docs/architecture.md) for what is planned and what is working, and [docs/phase-reports/](docs/phase-reports/) for each phase's evidence.
+
+## Quickstart
+
+Requirements: Docker, plus `uv`, Node 24 and `pnpm` for running tests and linters outside containers.
+
+```bash
+cp .env.example .env      # then edit secrets
+make up                   # Postgres + API + web
+```
+
+| Service | URL |
+|---|---|
+| Web | http://localhost:3001 |
+| API health | http://localhost:8001/health |
+| Postgres | localhost:5433 |
+
+Host ports are non-default on purpose (another project uses the defaults on the dev machine) and can be changed in `.env`.
+
+Other commands: `make down`, `make logs`, `make test`, `make lint`, `make fmt`. Run `make help` for the list.
+
+## Repo layout
+
+```
+apps/web/          Next.js frontend
+services/api/      FastAPI backend
+services/agents/   Agent graphs, tools, verifier (Phase 5)
+packages/core/     Shared Python code, including the LLM wrapper (Phase 4)
+pipelines/         Data loading and dbt (Phase 1)
+evals/             Chatbot and agent eval sets (Phase 4+)
+powerbi/           Power BI model notes (Phase 6)
+infra/             docker-compose, Postgres init, Bicep (Phase 7)
+docs/              Architecture, phase reports, learning notes
+```
+
+## Tech choices
+
+Next.js + TypeScript + Tailwind + shadcn/ui, FastAPI on Python 3.12, PostgreSQL 16 with pgvector, dbt, LangGraph, Anthropic API behind a swappable wrapper. Python 3.12 is pinned deliberately (broad library support for dbt and ML packages) rather than tracking the newest release.
+
+## Sections to come
+
+- Architecture and screenshots (Phases 3, 7)
+- Eval results (Phases 4, 5)
+- Deployment (Phase 7)
+- Known limitations (Phase 7)
+
+## Licensing and data credit
+
+- **Code:** MIT, see [LICENSE](LICENSE).
+- **Data:** [Olist Brazilian E-Commerce Public Dataset](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce) by Olist, licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). The data is not stored in this repo and stays under its own license; anything derived from it is shared under the same terms and for non-commercial use only.
+- **Company documents** used for RAG (refund policy, shipping SOP, etc.) are synthetic and labelled as such.
