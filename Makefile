@@ -3,7 +3,7 @@
 COMPOSE := docker compose -f infra/docker-compose.yml --env-file .env
 WEB     := pnpm --dir apps/web
 
-.PHONY: help up down logs ps test test-py test-web lint fmt db-up db-roles data-download data-load dq-report dbt-deps dbt-build dbt access-check db-migrate seed-users api-setup
+.PHONY: help up down logs ps test test-py test-web lint fmt db-up db-roles data-download data-load dq-report dbt-deps dbt-build dbt access-check db-migrate seed-users api-setup openapi contract-test
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
@@ -80,3 +80,10 @@ seed-users: ## Create or update the four demo users from DEMO_*_PASSWORD in .env
 
 api-setup: ## Roles, migrations and demo users in one go (what the compose setup service runs)
 	uv run python -m coreops_api.setup all
+
+openapi: ## Write the OpenAPI spec to docs/api/openapi.json (CI fails if it is stale)
+	uv run python -m coreops_api.openapi_export
+
+contract-test: ## Check the API against the real marts as coreops_app (after dbt-build, api-setup)
+	set -a && . ./.env && set +a && \
+	COREOPS_CONTRACT_DATABASE_URL="$$DATABASE_URL" uv run pytest -m contract services/api/tests -v

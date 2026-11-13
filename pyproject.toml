@@ -50,3 +50,6 @@ testpaths = [
   "pipelines/tests",
 ]
 addopts = ["--import-mode=importlib", "-ra"]
+markers = [
+  "contract: against real dbt-built marts; needs COREOPS_CONTRACT_DATABASE_URL (CI pipeline job)",
+]

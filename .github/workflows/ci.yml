@@ -67,6 +67,8 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run mypy services packages pipelines conftest.py
+      - name: OpenAPI spec is up to date (docs/api/openapi.json)
+        run: uv run python -m coreops_api.openapi_export --check
       - run: uv run pytest -v
 
   pipeline:
@@ -100,6 +102,10 @@ jobs:
       COREOPS_MIGRATOR_PASSWORD: ci-migrator
       COREOPS_AS_OF_DATE: "2018-08-19"
       PGPASSWORD: ci
+      DEMO_EXEC_PASSWORD: ci-exec-demo-password
+      DEMO_ANALYST_PASSWORD: ci-analyst-demo-password
+      DEMO_SUPPORT_PASSWORD: ci-support-demo-password
+      DEMO_ADMIN_PASSWORD: ci-admin-demo-password
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: astral-sh/setup-uv@v10.3.3
@@ -141,8 +147,17 @@ jobs:
                              orders_censored_tail_2018, core_orders_mature, core_orders_not_mature)
             FROM marts.meta_as_of;" | tee meta.txt
           test "$(cat meta.txt)" = "24,1,19,4,15,4"
-      - name: Chatbot role access on the built marts
+      - name: App schema migrations and demo users (twice, must be idempotent)
+        run: |
+          uv run python -m coreops_api.setup migrate
+          uv run python -m coreops_api.setup seed-users
+          uv run python -m coreops_api.setup seed-users
+      - name: Chatbot and API role access on the built marts
         run: uv run python -m coreops_pipelines.access_check
+      - name: API contract against the dbt-built marts, as coreops_app
+        env:
+          COREOPS_CONTRACT_DATABASE_URL: postgresql+psycopg://coreops_app:ci-app@localhost:5432/ci
+        run: uv run pytest -m contract services/api/tests -v
 
   web:
     name: Web (eslint, prettier, tsc, vitest, build)
@@ -172,8 +187,10 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7.0.1
-      - name: Use example env
-        run: cp .env.example .env
+      - name: Use example env (placeholders allowed in CI only)
+        run: |
+          cp .env.example .env
+          echo "ALLOW_PLACEHOLDER_SECRETS=true" >> .env
       - name: Start stack (one command, waits for healthchecks)
         run: docker compose -f infra/docker-compose.yml --env-file .env up -d --build --wait
       - name: API /health
@@ -182,6 +199,26 @@ jobs:
         run: curl -fsS http://localhost:8001/health/db
       - name: Web home page
         run: curl -fsS http://localhost:3001 | grep -q "CoreOps"
+      - name: Each demo user logs in and /v1/auth/me returns its role
+        run: |
+          set -a && . ./.env && set +a
+          for role in exec analyst support admin; do
+            var="DEMO_$(echo "$role" | tr a-z A-Z)_PASSWORD"
+            token=$(curl -fsS -X POST http://localhost:8001/v1/auth/login \
+              --data-urlencode "username=${role}@coreops.example" \
+              --data-urlencode "password=${!var}" | jq -r .access_token)
+            got=$(curl -fsS http://localhost:8001/v1/auth/me -H "Authorization: Bearer ${token}" | jq -r .role)
+            test "$got" = "$role"
+          done
+      - name: No token gives 401; no marts built gives 503 marts_unavailable
+        run: |
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8001/v1/meta/as-of)" = "401"
+          set -a && . ./.env && set +a
+          token=$(curl -fsS -X POST http://localhost:8001/v1/auth/login \
+            --data-urlencode "username=analyst@coreops.example" \
+            --data-urlencode "password=${DEMO_ANALYST_PASSWORD}" | jq -r .access_token)
+          curl -s http://localhost:8001/v1/meta/as-of -H "Authorization: Bearer ${token}" \
+            | jq -e '.error.code == "marts_unavailable"'
       - name: Logs on failure
         if: failure()
         run: docker compose -f infra/docker-compose.yml --env-file .env logs
