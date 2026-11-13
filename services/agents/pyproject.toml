@@ -1,0 +1,13 @@
+[project]
+name = "coreops-agents"
+version = "0.0.1"
+description = "CoreOps agent graphs, tools and verifier (Phase 5)"
+requires-python = ">=3.12,<3.13"
+dependencies = ["coreops-core"]
+
+[tool.uv.sources]
+coreops-core = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.9,<0.14"]
+build-backend = "uv_build"
