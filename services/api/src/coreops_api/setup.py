@@ -185,10 +185,12 @@ def seed_users(settings: SetupSettings) -> SeedResult:
     return result
 
 
-def apply_roles(settings: SetupSettings) -> None:
+def check_role_secrets(settings: SetupSettings) -> db_roles.RolePasswords:
+    """Refuse placeholder values for the owner password and every role password."""
     passwords = settings.role_passwords()
     refuse_placeholders(
         {
+            "POSTGRES_PASSWORD": settings.postgres_password.get_secret_value(),
             "COREOPS_DBT_PASSWORD": passwords.dbt,
             "COREOPS_APP_PASSWORD": passwords.app,
             "COREOPS_CHATBOT_PASSWORD": passwords.chatbot,
@@ -196,6 +198,11 @@ def apply_roles(settings: SetupSettings) -> None:
         },
         allow=settings.allow_placeholder_secrets,
     )
+    return passwords
+
+
+def apply_roles(settings: SetupSettings) -> None:
+    passwords = check_role_secrets(settings)
     db_roles.apply(
         settings.owner_conninfo(), settings.postgres_db, settings.role_names(), passwords
     )

@@ -11,6 +11,9 @@ from collections.abc import Mapping
 
 # Variable name -> its placeholder value in .env.example.
 PLACEHOLDERS: dict[str, str] = {
+    # The owner (superuser) password. It only takes effect when the data volume is first
+    # created; on an existing volume, rotate it with ALTER ROLE as well as in .env.
+    "POSTGRES_PASSWORD": "change-me",
     "COREOPS_DBT_PASSWORD": "change-me-dbt",
     "COREOPS_APP_PASSWORD": "change-me-app",
     "COREOPS_CHATBOT_PASSWORD": "change-me-chatbot",

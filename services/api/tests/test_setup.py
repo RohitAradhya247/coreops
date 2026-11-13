@@ -7,7 +7,13 @@ import pytest
 
 from coreops_api.auth.passwords import verify_password
 from coreops_api.auth.roles import Role
-from coreops_api.setup import SetupError, check_demo_passwords, demo_email, seed_users
+from coreops_api.setup import (
+    SetupError,
+    check_demo_passwords,
+    check_role_secrets,
+    demo_email,
+    seed_users,
+)
 from coreops_core.secrets import PLACEHOLDERS, PlaceholderSecretError
 
 from .conftest import ApiTestDb, setup_settings_for
@@ -81,3 +87,29 @@ def test_placeholder_demo_password_is_allowed_with_the_ci_flag(api_db: ApiTestDb
         allow_placeholder_secrets=True,
     )
     assert check_demo_passwords(settings)[Role.ADMIN] == PLACEHOLDERS["DEMO_ADMIN_PASSWORD"]
+
+
+def test_placeholder_owner_password_is_refused(api_db: ApiTestDb) -> None:
+    settings = setup_settings_for(
+        api_db.server, api_db.name, postgres_password=PLACEHOLDERS["POSTGRES_PASSWORD"]
+    )
+    with pytest.raises(PlaceholderSecretError, match="POSTGRES_PASSWORD"):
+        check_role_secrets(settings)
+
+
+def test_placeholder_owner_password_is_allowed_with_the_ci_flag(api_db: ApiTestDb) -> None:
+    settings = setup_settings_for(
+        api_db.server,
+        api_db.name,
+        postgres_password=PLACEHOLDERS["POSTGRES_PASSWORD"],
+        allow_placeholder_secrets=True,
+    )
+    check_role_secrets(settings)
+
+
+def test_placeholder_role_password_is_refused(api_db: ApiTestDb) -> None:
+    settings = setup_settings_for(
+        api_db.server, api_db.name, coreops_app_password=PLACEHOLDERS["COREOPS_APP_PASSWORD"]
+    )
+    with pytest.raises(PlaceholderSecretError, match="COREOPS_APP_PASSWORD"):
+        check_role_secrets(settings)

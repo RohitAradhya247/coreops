@@ -48,12 +48,12 @@ def apply(settings: PipelineSettings) -> None:
     )
 
 
-def main() -> None:
-    settings = PipelineSettings()  # values come from .env / the environment
-    configure_logging(settings.log_level)
+def check_secrets(settings: PipelineSettings) -> None:
+    """Refuse .env.example placeholders for the owner password and every role password."""
     passwords = role_passwords(settings)
     refuse_placeholders(
         {
+            "POSTGRES_PASSWORD": settings.postgres_password.get_secret_value(),
             "COREOPS_DBT_PASSWORD": passwords.dbt,
             "COREOPS_APP_PASSWORD": passwords.app,
             "COREOPS_CHATBOT_PASSWORD": passwords.chatbot,
@@ -61,6 +61,12 @@ def main() -> None:
         },
         allow=settings.allow_placeholder_secrets,
     )
+
+
+def main() -> None:
+    settings = PipelineSettings()  # values come from .env / the environment
+    configure_logging(settings.log_level)
+    check_secrets(settings)
     apply(settings)
 
 

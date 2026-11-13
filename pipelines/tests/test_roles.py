@@ -1,14 +1,15 @@
 """Tests for Postgres roles and grants, against a real database (TEST_DATABASE_URL)."""
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 
 import psycopg
 import pytest
 from psycopg import errors
 
+from coreops_core.secrets import PLACEHOLDERS, PlaceholderSecretError
 from coreops_core.testing import TEST_ROLE_NAMES
 from coreops_pipelines.config import PipelineSettings
-from coreops_pipelines.roles import apply, role_names
+from coreops_pipelines.roles import apply, check_secrets, role_names
 
 PROBE = "zz_roles_test_probe"
 
@@ -122,3 +123,21 @@ def test_dbt_owns_the_warehouse_schemas(roles_applied: PipelineSettings) -> None
         ).fetchall()
     dbt = roles_applied.coreops_dbt_role
     assert owners == [(s, dbt) for s in ("intermediate", "marts", "raw", "staging")]
+
+
+def test_make_db_roles_refuses_a_placeholder_owner_password(
+    make_settings: Callable[..., PipelineSettings],
+) -> None:
+    settings = make_settings(postgres_password=PLACEHOLDERS["POSTGRES_PASSWORD"])
+    with pytest.raises(PlaceholderSecretError, match="POSTGRES_PASSWORD"):
+        check_secrets(settings)
+
+
+def test_make_db_roles_allows_placeholders_with_the_ci_flag(
+    make_settings: Callable[..., PipelineSettings],
+) -> None:
+    check_secrets(
+        make_settings(
+            postgres_password=PLACEHOLDERS["POSTGRES_PASSWORD"], allow_placeholder_secrets=True
+        )
+    )
