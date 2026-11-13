@@ -1,0 +1,112 @@
+version: 2
+
+# Rules (dq-notes.md, approved 2026-11-13):
+#   gmv_brl = item prices of GMV-eligible orders (not canceled / unavailable), freight separate.
+#   GMV and order counts: filter is_core_window. Delivery and review metrics: is_outcome_mature.
+
+models:
+  - name: fct_orders
+    description: One row per order, all periods, with money in BRL and the approved flags.
+    columns:
+      - name: order_id
+        data_tests: [unique, not_null]
+      - name: customer_unique_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_customers'), field: customer_unique_id}
+      - name: gmv_brl
+        data_tests:
+          - not_null
+          - dbt_utils.expression_is_true:
+              arguments: {expression: ">= 0"}
+      - name: window_period
+        data_tests:
+          - accepted_values:
+              arguments: {values: [launch_2016, core, censored_tail_2018]}
+      - name: is_core_window
+        data_tests: [not_null]
+      - name: is_outcome_mature
+        data_tests: [not_null]
+
+  - name: fct_order_items
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments: {combination_of_columns: [order_id, order_item_id]}
+    columns:
+      - name: order_id
+        data_tests:
+          - relationships:
+              arguments: {to: ref('fct_orders'), field: order_id}
+      - name: category_en
+        data_tests: [not_null]
+
+  - name: fct_deliveries
+    description: Orders handed to the carrier. Use is_outcome_mature for late rate and delivery days.
+    columns:
+      - name: order_id
+        data_tests: [unique, not_null]
+
+  - name: fct_reviews
+    description: One review per order. Use is_outcome_mature for score and answer-lag metrics.
+    columns:
+      - name: order_id
+        data_tests: [unique, not_null]
+      - name: review_score
+        data_tests:
+          - accepted_values:
+              arguments: {values: [1, 2, 3, 4, 5], quote: false}
+
+  - name: dim_customers
+    columns:
+      - name: customer_unique_id
+        data_tests: [unique, not_null]
+      - name: recency_days
+        description: Days from the last core order to the as-of date (NULL if no core order).
+        data_tests:
+          - dbt_utils.expression_is_true:
+              arguments: {expression: ">= 0"}
+
+  - name: dim_sellers
+    columns:
+      - name: seller_id
+        data_tests: [unique, not_null]
+      - name: late_rate
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments: {min_value: 0, max_value: 1}
+
+  - name: dim_products
+    columns:
+      - name: product_id
+        data_tests: [unique, not_null]
+
+  - name: dim_date
+    columns:
+      - name: date_day
+        data_tests: [unique, not_null]
+
+  - name: fct_daily_sales
+    description: Zero-filled daily sales. Filter is_core_window for current and trend figures.
+    columns:
+      - name: date_day
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_date'), field: date_day}
+
+  - name: fct_daily_sales_by_category_state
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments: {combination_of_columns: [date_day, category_en, customer_state]}
+
+  - name: meta_as_of
+    description: One row with the as-of date, window bounds, maturity N and the counts they imply.
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: >
+              orders_total = orders_launch_2016 + orders_core + orders_censored_tail_2018
+              and orders_core = core_orders_mature + core_orders_not_mature
+              and outcome_mature_through = as_of_date - outcome_maturity_days

@@ -86,6 +86,7 @@ jobs:
           --health-interval 5s
           --health-timeout 3s
           --health-retries 20
+          --shm-size 512m
     # CI-only values; the real ones live in .env. The full dataset is not in
     # git, so this job runs the real commands on the SYNTHETIC fixtures.
     env:
@@ -96,6 +97,7 @@ jobs:
       COREOPS_DBT_PASSWORD: ci-dbt
       COREOPS_APP_PASSWORD: ci-app
       COREOPS_CHATBOT_PASSWORD: ci-chatbot
+      COREOPS_AS_OF_DATE: "2018-08-19"
       PGPASSWORD: ci
     steps:
       - uses: actions/checkout@v7.0.1
@@ -127,6 +129,19 @@ jobs:
             SELECT count(*) FROM raw._load_log WHERE status = 'success'
               AND rows_read <> rows_loaded + rows_rejected;" | tee counts.txt
           test "$(paste -sd, counts.txt)" = "24,2,0"
+      - name: dbt deps
+        run: uv run python -m coreops_pipelines.dbt_run deps
+      - name: dbt build (every model, data test and unit test)
+        run: uv run python -m coreops_pipelines.dbt_run build
+      - name: Check window and maturity counts in meta_as_of
+        run: |
+          psql -h localhost -U ci -d ci -v ON_ERROR_STOP=1 -At -c "
+            SELECT concat_ws(',', orders_total, orders_launch_2016, orders_core,
+                             orders_censored_tail_2018, core_orders_mature, core_orders_not_mature)
+            FROM marts.meta_as_of;" | tee meta.txt
+          test "$(cat meta.txt)" = "24,1,19,4,15,4"
+      - name: Chatbot role access on the built marts
+        run: uv run python -m coreops_pipelines.access_check
 
   web:
     name: Web (eslint, prettier, tsc, vitest, build)

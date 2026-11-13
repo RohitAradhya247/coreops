@@ -3,7 +3,7 @@
 COMPOSE := docker compose -f infra/docker-compose.yml --env-file .env
 WEB     := pnpm --dir apps/web
 
-.PHONY: help up down logs ps test test-py test-web lint fmt db-up db-roles data-download data-load dq-report dbt-deps dbt-build dbt
+.PHONY: help up down logs ps test test-py test-web lint fmt db-up db-roles data-download data-load dq-report dbt-deps dbt-build dbt access-check
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
@@ -66,3 +66,6 @@ dbt: ## Any dbt command, e.g. make dbt ARGS="test --select staging"
 
 dq-report: ## Write docs/phase-reports/phase-1-data-quality.md from the raw schema
 	uv run python -m coreops_pipelines.dq_report
+
+access-check: ## Prove what coreops_chatbot_ro can and cannot do on the built marts
+	uv run python -m coreops_pipelines.access_check
