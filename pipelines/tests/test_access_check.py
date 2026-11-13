@@ -1,6 +1,6 @@
 """Tests for the chatbot access check: verdict logic and probe coverage. The DB run is in CI."""
 
-from coreops_pipelines.access_check import PROBES, Probe, ProbeResult
+from coreops_pipelines.access_check import APP_PROBES, PROBES, Probe, ProbeResult
 
 
 def test_verdict_compares_outcome_with_expectation() -> None:
@@ -21,3 +21,12 @@ def test_probes_cover_reads_writes_and_every_non_mart_schema() -> None:
         assert schema in refused_sql
     assert "INSERT INTO marts." in refused_sql
     assert "CREATE TABLE marts." in refused_sql
+
+
+def test_app_probes_cover_the_audit_log_and_no_ddl() -> None:
+    refused_sql = " ".join(p.statement for p in APP_PROBES if not p.should_succeed)
+    allowed_sql = " ".join(p.statement for p in APP_PROBES if p.should_succeed)
+    assert "INSERT INTO app.audit_log" in allowed_sql
+    for statement in ("UPDATE app.audit_log", "DELETE FROM app.audit_log", "CREATE TABLE app."):
+        assert statement in refused_sql
+    assert "raw." in refused_sql and "INSERT INTO marts." in refused_sql

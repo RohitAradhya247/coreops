@@ -1,4 +1,4 @@
-# Local development stack: Postgres + API + web.
+# Local development stack: Postgres + setup (one-shot) + API + web.
 # Run from the repo root:  make up
 # (= docker compose -f infra/docker-compose.yml --env-file .env up --build)
 #
@@ -28,14 +28,51 @@ services:
       timeout: 3s
       retries: 20
 
+  # One-shot: roles and grants, app-schema migrations, demo users (coreops_api.setup all).
+  # The only service that sees the owner and migrator passwords. The API waits for it.
+  setup:
+    build:
+      context: ..
+      dockerfile: services/api/Dockerfile
+    command: ["python", "-m", "coreops_api.setup", "all"]
+    restart: "no"
+    environment:
+      DB_HOST: db
+      DB_HOST_PORT: "5432"
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      COREOPS_DBT_PASSWORD: ${COREOPS_DBT_PASSWORD:?set COREOPS_DBT_PASSWORD in .env}
+      COREOPS_APP_PASSWORD: ${COREOPS_APP_PASSWORD:?set COREOPS_APP_PASSWORD in .env}
+      COREOPS_CHATBOT_PASSWORD: ${COREOPS_CHATBOT_PASSWORD:?set COREOPS_CHATBOT_PASSWORD in .env}
+      COREOPS_MIGRATOR_PASSWORD: ${COREOPS_MIGRATOR_PASSWORD:?set COREOPS_MIGRATOR_PASSWORD in .env}
+      DEMO_EXEC_PASSWORD: ${DEMO_EXEC_PASSWORD:?set DEMO_EXEC_PASSWORD in .env}
+      DEMO_ANALYST_PASSWORD: ${DEMO_ANALYST_PASSWORD:?set DEMO_ANALYST_PASSWORD in .env}
+      DEMO_SUPPORT_PASSWORD: ${DEMO_SUPPORT_PASSWORD:?set DEMO_SUPPORT_PASSWORD in .env}
+      DEMO_ADMIN_PASSWORD: ${DEMO_ADMIN_PASSWORD:?set DEMO_ADMIN_PASSWORD in .env}
+      ALLOW_PLACEHOLDER_SECRETS: ${ALLOW_PLACEHOLDER_SECRETS:-false}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    depends_on:
+      db:
+        condition: service_healthy
+
   api:
     build:
       context: ..
       dockerfile: services/api/Dockerfile
     environment:
-      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL in .env}
+      # The API connects as coreops_app (SELECT on marts, append to the audit log, no DDL).
+      DATABASE_URL: postgresql+psycopg://coreops_app:${COREOPS_APP_PASSWORD}@db:5432/${POSTGRES_DB}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3001}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      JWT_ACCESS_TTL_MINUTES: ${JWT_ACCESS_TTL_MINUTES:-30}
+      LOGIN_MAX_FAILURES_PER_EMAIL: ${LOGIN_MAX_FAILURES_PER_EMAIL:-5}
+      LOGIN_MAX_FAILURES_PER_IP: ${LOGIN_MAX_FAILURES_PER_IP:-20}
+      LOGIN_WINDOW_MINUTES: ${LOGIN_WINDOW_MINUTES:-15}
+      API_DOCS_ENABLED: ${API_DOCS_ENABLED:-true}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      ALLOW_PLACEHOLDER_SECRETS: ${ALLOW_PLACEHOLDER_SECRETS:-false}
     # Dev: reload on source changes (the source is mounted below).
     command:
       - uvicorn
@@ -56,8 +93,8 @@ services:
       - ../services/api/src:/app/services/api/src:ro
       - ../packages/core/src:/app/packages/core/src:ro
     depends_on:
-      db:
-        condition: service_healthy
+      setup:
+        condition: service_completed_successfully
 
   web:
     build:

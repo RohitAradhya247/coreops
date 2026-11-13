@@ -1,0 +1,5 @@
+# Reviewed false positives (fingerprint = commit:file:rule:line). Add a line only after checking
+# the value is not a real secret, and say why.
+#
+# Fixed, made-up JWT secret used only by the API unit tests (services/api/tests/conftest.py).
+892b15e017046948c6d2990541e733d60123aefc:services/api/tests/conftest.py:generic-api-key:12
