@@ -1,0 +1,7 @@
+product_id,product_category_name,product_name_lenght,product_description_lenght,product_photos_qty,product_weight_g,product_length_cm,product_height_cm,product_width_cm
+ec6ef230f1828039ee794566b9c58adc,beleza_saude,40,287,1,225,16,10,14
+1d665b9b1467944c128a5575119d1cfd,informatica_acessorios,52,1024,3,1200,30,10,20
+7bc3ca68769437ce986455407dab2a1f,cama_mesa_banho,35,500,2,3000,40,15,30
+13207e3d5722030f6c97d69b4904d39d,pc_gamer,60,900,4,8000,50,40,30
+ed92eff813a02a31a2677be0563a0739,,,,,500,20,10,15
+c6c27fc98633c82571d75dcb5739bbdf,utilidades_domesticas,44,320,1,800,25,12,18
