@@ -16,7 +16,6 @@ import structlog
 from fastapi import Request, Response
 from sqlalchemy import Engine, insert
 from starlette.concurrency import run_in_threadpool
-from starlette.routing import Match
 
 from coreops_api.app_tables import audit_log
 from coreops_api.auth.users import User
@@ -69,12 +68,13 @@ def client_ip(request: Request, trusted_proxies: frozenset[str]) -> str | None:
 
 
 def route_template(request: Request) -> str:
-    """The matched route's path template (/v1/orders/{order_id}), not the raw URL."""
-    for route in request.app.router.routes:
-        match, _ = route.matches(request.scope)
-        if match == Match.FULL:
-            return str(getattr(route, "path", request.url.path))
-    return request.url.path[:MAX_PARAM_CHARS]
+    """The matched route's path template (/v1/orders/{order_id}), not the raw URL.
+
+    The router stores the matched route in the scope; with no match (a 404) the raw path is
+    kept instead, cut to a safe length."""
+    route = request.scope.get("route")
+    path = getattr(route, "path", None)
+    return str(path) if path else request.url.path[:MAX_PARAM_CHARS]
 
 
 def bounded_params(items: list[tuple[str, str]]) -> dict[str, Any]:

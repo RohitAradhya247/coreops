@@ -117,7 +117,11 @@ async def _database_error(request: Request, exc: Exception) -> JSONResponse:
         return error_response(
             request, 503, "marts_unavailable", "The data marts are not built yet."
         )
-    log.error("database_error", error_type=type(exc.orig).__name__)
+    log.error(
+        "database_error",
+        error_type=type(exc.orig).__name__,
+        error=str(exc.orig).splitlines()[0] if str(exc.orig) else "",
+    )
     return error_response(
         request, 503, "database_unavailable", "The database is unavailable. Try again shortly."
     )

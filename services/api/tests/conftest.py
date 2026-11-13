@@ -9,6 +9,7 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 from psycopg.rows import dict_row
+from sqlalchemy import create_engine
 
 from coreops_api.auth.passwords import hash_password
 from coreops_api.auth.roles import Role
@@ -22,6 +23,8 @@ from coreops_api.setup import (
     seed_users,
 )
 from coreops_core.testing import TEST_ROLE_NAMES, TEST_ROLE_PASSWORDS, PgServer
+
+from . import mart_fixture
 
 # Nothing listens on port 1, so connecting fails fast and deterministically.
 UNREACHABLE_DB = "postgresql+psycopg://nobody:nothing@127.0.0.1:1/none"
@@ -104,6 +107,12 @@ def api_db(pg_server: PgServer, fresh_database: Callable[[str], str]) -> ApiTest
     apply_roles(setup)
     run_migrations(setup)
     seed_users(setup)
+    # The marts, as the test dbt role (so the default privileges grant SELECT to the app role).
+    dbt_url = pg_server.url(name, TEST_ROLE_NAMES.dbt, TEST_ROLE_PASSWORDS.dbt)
+    engine = create_engine(dbt_url)
+    with engine.begin() as conn:
+        mart_fixture.load(conn)
+    engine.dispose()
     return ApiTestDb(server=pg_server, name=name, setup=setup)
 
 

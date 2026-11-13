@@ -11,7 +11,18 @@ from coreops_api.config import Settings
 from coreops_api.db import build_engine
 from coreops_api.errors import install_error_handlers
 from coreops_api.request_context import REQUEST_ID_HEADER, request_context
-from coreops_api.routes import auth, health
+from coreops_api.routes import (
+    admin,
+    auth,
+    catalog,
+    customers_sellers,
+    deliveries,
+    health,
+    meta,
+    orders,
+    reviews,
+    sales,
+)
 from coreops_core.logging import configure_logging
 
 log = structlog.get_logger(__name__)
@@ -55,8 +66,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         max_age=600,
     )
 
-    app.include_router(health.router)
-    app.include_router(auth.router)
+    for router in (
+        health.router,
+        auth.router,
+        meta.router,
+        sales.router,
+        orders.router,
+        deliveries.router,
+        reviews.router,
+        customers_sellers.router,
+        catalog.router,
+        admin.router,
+    ):
+        app.include_router(router)
 
     log.info("app_created", cors_origins=settings.cors_origin_list, docs_enabled=docs)
     return app
