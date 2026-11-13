@@ -1,5 +1,6 @@
 """Tests for the download checks: manifest, zip contents, credentials. No network."""
 
+import json
 import zipfile
 from collections.abc import Callable
 from pathlib import Path
@@ -7,7 +8,13 @@ from pathlib import Path
 import pytest
 
 from coreops_pipelines.config import PipelineSettings
-from coreops_pipelines.download import DownloadError, check_zip_members, extract, kaggle_env
+from coreops_pipelines.download import (
+    DownloadError,
+    check_zip_members,
+    extract,
+    kaggle_env,
+    record_download,
+)
 from coreops_pipelines.manifest import build_manifest, read_manifest, verify, write_manifest
 from coreops_pipelines.olist import EXPECTED_FILES
 
@@ -81,3 +88,18 @@ def test_token_is_passed_only_through_the_subprocess_env(make_settings: MakeSett
 def test_legacy_username_and_key_are_accepted(make_settings: MakeSettings) -> None:
     env = kaggle_env(make_settings(kaggle_username="me", kaggle_key="k"))
     assert (env["KAGGLE_USERNAME"], env["KAGGLE_KEY"]) == ("me", "k")
+
+
+def test_rerun_on_same_zip_keeps_the_original_method(tmp_path: Path) -> None:
+    zip_path = make_zip(tmp_path / "data.zip", {"a.csv": "a\n1\n"})
+    info_path = tmp_path / "download.json"
+    record_download(info_path, zip_path, "kaggle api")
+    record_download(info_path, zip_path, "existing file (manual or earlier download)")
+    assert json.loads(info_path.read_text())["method"] == "kaggle api"
+
+
+def test_new_zip_records_its_own_method(tmp_path: Path) -> None:
+    info_path = tmp_path / "download.json"
+    record_download(info_path, make_zip(tmp_path / "one.zip", {"a.csv": "1"}), "kaggle api")
+    record_download(info_path, make_zip(tmp_path / "two.zip", {"b.csv": "2"}), "manual")
+    assert json.loads(info_path.read_text())["method"] == "manual"

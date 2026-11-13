@@ -101,6 +101,23 @@ def extract(zip_path: Path, target_dir: Path) -> None:
     staging_dir.rename(target_dir)
 
 
+def record_download(info_path: Path, zip_path: Path, method: str) -> None:
+    """Write download.json. A rerun on the same zip keeps how it was first obtained."""
+    zip_sha256 = sha256_file(zip_path)
+    if info_path.exists():
+        previous = json.loads(info_path.read_text())
+        if previous.get("zip_sha256") == zip_sha256:
+            method = previous.get("method", method)
+    info = {
+        "dataset": KAGGLE_DATASET,
+        "method": method,
+        "zip_sha256": zip_sha256,
+        "zip_size_bytes": zip_path.stat().st_size,
+        "checked_at": datetime.now(UTC).isoformat(timespec="seconds"),
+    }
+    info_path.write_text(json.dumps(info, indent=2) + "\n")
+
+
 def run(settings: PipelineSettings, write_new_manifest: bool) -> None:
     download_dir = settings.olist_dir / "download"
     extracted_dir = settings.olist_dir / "extracted"
@@ -117,19 +134,7 @@ def run(settings: PipelineSettings, write_new_manifest: bool) -> None:
             raise DownloadError(f"kaggle CLI finished but {zip_path} is missing")
 
     extract(zip_path, extracted_dir)
-    (download_dir / "download.json").write_text(
-        json.dumps(
-            {
-                "dataset": KAGGLE_DATASET,
-                "method": method,
-                "zip_sha256": sha256_file(zip_path),
-                "zip_size_bytes": zip_path.stat().st_size,
-                "checked_at": datetime.now(UTC).isoformat(timespec="seconds"),
-            },
-            indent=2,
-        )
-        + "\n"
-    )
+    record_download(download_dir / "download.json", zip_path, method)
 
     if write_new_manifest:
         write_manifest(build_manifest(extracted_dir))
