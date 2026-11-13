@@ -337,11 +337,13 @@ def issues_section(conn: Conn) -> str:
 def rules_section(conn: Conn) -> str:
     row = conn.execute(
         "SELECT as_of_date, core_window_start, core_window_end, outcome_maturity_days, "
-        "outcome_mature_through, rule_approved_on FROM marts.meta_as_of"
+        "maturity_reference_start, maturity_reference_end_exclusive, outcome_mature_through, "
+        "rule_approved_on FROM marts.meta_as_of"
     ).fetchone()
     if row is None:
         return ""
     labels = ["As-of date", "Core window start", "Core window end", "Outcome maturity N (days)",
+              "N reference period: purchases from", "N reference period: purchases before",
               "Outcomes count purchases through", "Rule approved on"]  # fmt: skip
     return "### Rules in force (from `marts.meta_as_of`)\n\n" + md_table(
         ["Setting", "Value"], list(zip(labels, row, strict=True))
@@ -352,7 +354,7 @@ def models_section(conn: Conn) -> str:
     title = "## 7. Models: row counts, reconciliations and the maturity effect\n\n"
     if not dq_models.marts_built(conn):
         return title + "_Marts not built yet: run `make dbt-build`, then `make dq-report`._"
-    p99 = conn.execute(dq_models.P99_SQL).fetchone() or (0, None, None)
+    p99 = conn.execute(dq_models.P99_SQL).fetchone() or (0, None, None, None, None)
     return (
         title
         + "### Headline figures (core window)\n\n"
@@ -371,7 +373,8 @@ def models_section(conn: Conn) -> str:
             conn.execute(dq_models.MATURITY_EFFECT_SQL).fetchall(),
         )
         + f"\n\nN check: p99 purchase-to-delivery days over {p99[0]:,} delivered core orders "
-        f"is **{p99[1]}**, N in force is **{p99[2]}** "
+        f"purchased {p99[3]} to before {p99[4]} (the reference period) is **{p99[1]}**; "
+        f"N in force is **{p99[2]}** "
         "(test `assert_maturity_days_cover_p99`).\n\n### Rows per model\n\n"
         + md_table(["Schema", "Model", "Type", "Rows"], dq_models.model_row_counts(conn))
     )

@@ -81,20 +81,20 @@ models:
 unit_tests:
   - name: window_and_maturity_boundaries
     description: >
-      As-of 2018-08-19 and N = 47: core runs 2017-01-01..2018-08-19 inclusive, and outcomes are
-      mature for core purchases on or before 2018-07-03. Pinned here so the test checks the
+      As-of 2018-08-19 and N = 49: core runs 2017-01-01..2018-08-19 inclusive, and outcomes are
+      mature for core purchases on or before 2018-07-01. Pinned here so the test checks the
       logic, not whatever .env says.
     model: int_orders__windowed
     overrides:
       env_vars: {COREOPS_AS_OF_DATE: "2018-08-19"}
-      vars: {core_window_start: "2017-01-01", outcome_maturity_days: 47}
+      vars: {core_window_start: "2017-01-01", outcome_maturity_days: 49}
     given:
       - input: ref('stg_olist__orders')
         rows:
           - {order_id: a, order_status: delivered, purchase_date: "2016-12-31"}
           - {order_id: b, order_status: delivered, purchase_date: "2017-01-01"}
-          - {order_id: c, order_status: delivered, purchase_date: "2018-07-03"}
-          - {order_id: d, order_status: delivered, purchase_date: "2018-07-04"}
+          - {order_id: c, order_status: delivered, purchase_date: "2018-07-01"}
+          - {order_id: d, order_status: delivered, purchase_date: "2018-07-02"}
           - {order_id: e, order_status: canceled, purchase_date: "2018-08-19"}
           - {order_id: f, order_status: unavailable, purchase_date: "2018-08-20"}
           - {order_id: g, order_status: shipped, purchase_date: "2018-10-17"}

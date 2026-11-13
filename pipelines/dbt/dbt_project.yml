@@ -18,12 +18,16 @@ flags:
 vars:
   # First purchase date of the `core` window. Earlier orders are `launch_2016`.
   core_window_start: "2017-01-01"
-  # Outcome maturity N: p99 of purchase-to-delivery days for delivered core orders (46.1),
-  # rounded up. Delivery and review metrics count core orders purchased <= as-of date - N.
-  outcome_maturity_days: 47
+  # Outcome maturity N: p99 of purchase-to-delivery days for delivered core orders purchased in
+  # the reference period below (48.4), rounded up. Delivery and review metrics count core orders
+  # purchased <= as-of date - N. Approved 2026-11-13 (dq-notes.md).
+  outcome_maturity_days: 49
+  # Reference period for N: core orders purchased from core_window_start up to (not including)
+  # this date. Ends well before the tail, so slow deliveries had time to arrive (no censoring).
+  maturity_reference_end: "2018-05-01"
   # Date the tail rule and maturity flag were approved, recorded in marts.meta_as_of.
   rule_approved_on: "2026-11-13"
-  # p99 check (tests/assert_maturity_days_cover_p99.sql) needs this many delivered core orders.
+  # p99 check (tests/assert_maturity_days_cover_p99.sql) needs this many delivered reference orders.
   maturity_check_min_orders: 1000
   # The 27 federative units (26 states + DF), for accepted_values on customer/seller state.
   brazil_uf_codes: [AC, AL, AM, AP, BA, CE, DF, ES, GO, MA, MG, MS, MT, PA, PB, PE, PI, PR, RJ, RN, RO, RR, RS, SC, SE, SP, TO]

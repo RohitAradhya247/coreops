@@ -8,6 +8,10 @@ select
     date '{{ var("core_window_start") }}' as core_window_start,
     {{ as_of_date() }} as core_window_end,
     {{ var("outcome_maturity_days") | int }} as outcome_maturity_days,
+    date '{{ var("core_window_start") }}' as maturity_reference_start,
+    date '{{ var("maturity_reference_end") }}' as maturity_reference_end_exclusive,
+    'p99 of purchase-to-delivery days, delivered core orders purchased in the reference period, '
+    || 'rounded up' as maturity_basis,
     {{ outcome_mature_through() }} as outcome_mature_through,
     count(*) as orders_total,
     count(*) filter (where window_period = 'launch_2016') as orders_launch_2016,

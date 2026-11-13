@@ -110,3 +110,5 @@ models:
               orders_total = orders_launch_2016 + orders_core + orders_censored_tail_2018
               and orders_core = core_orders_mature + core_orders_not_mature
               and outcome_mature_through = as_of_date - outcome_maturity_days
+              and maturity_reference_start = core_window_start
+              and maturity_reference_end_exclusive < outcome_mature_through

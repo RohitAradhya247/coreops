@@ -80,12 +80,18 @@ FROM (
 GROUP BY label, ord ORDER BY ord
 """
 
+# p99 over the reference period N is based on (stored in meta_as_of), plus N itself.
 P99_SQL = """
 SELECT count(*),
-       round(percentile_cont(0.99) WITHIN GROUP (ORDER BY delivery_days)::numeric, 1),
-       (SELECT outcome_maturity_days FROM marts.meta_as_of)
-FROM marts.fct_orders
-WHERE is_core_window AND order_status = 'delivered' AND delivery_days IS NOT NULL
+       round(percentile_cont(0.99) WITHIN GROUP (ORDER BY f.delivery_days)::numeric, 1),
+       min(m.outcome_maturity_days),
+       min(m.maturity_reference_start),
+       min(m.maturity_reference_end_exclusive)
+FROM marts.fct_orders f
+CROSS JOIN marts.meta_as_of m
+WHERE f.is_core_window AND f.order_status = 'delivered' AND f.delivery_days IS NOT NULL
+  AND f.purchase_date >= m.maturity_reference_start
+  AND f.purchase_date < m.maturity_reference_end_exclusive
 """
 
 HEADLINE_SQL = """
