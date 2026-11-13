@@ -5149,7 +5149,7 @@
     },
     "/v1/sales/by-category-state": {
       "get": {
-        "description": "No order count: an order with items in two categories would be counted twice.",
+        "description": "No order count: an order with items in two categories would be counted twice.\n\nAt most 1,000 rows (422 `too_many_rows` above that): category_month over the whole core\nwindow is 1,245 rows on the real data, so narrow it by date range, category or state.",
         "operationId": "sales_by_category_state_v1_sales_by_category_state_get",
         "parameters": [
           {

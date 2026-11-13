@@ -8,7 +8,8 @@ CI runs this in the Data pipeline job right after `dbt build` on the fixtures. L
 make contract-test (after make dbt-build and make api-setup).
 
 1. The declared mart tables (coreops_api.marts.tables) match information_schema exactly.
-2. Every GET endpoint, and every summary grouping and sales grain, answers 200 as the real role.
+2. Every GET endpoint, and every summary grouping and sales grain, answers 200 as the real role
+   (category_month narrowed to 2018, since unfiltered it is over the row cap on the real data).
 """
 
 import os
@@ -50,7 +51,9 @@ VARIANTS: list[tuple[str, dict[str, str]]] = [
     *[("/v1/reviews/summary", {"group_by": g}) for g in ("none", "customer_state", "month")],
     *[("/v1/sales/daily", {"grain": g}) for g in ("day", "week", "month")],
     *[("/v1/sales/by-category-state", {"group_by": g}) for g in
-      ("category", "customer_state", "month", "category_month", "state_month")],
+      ("category", "customer_state", "month", "state_month")],
+    # Unfiltered, category_month is over the 1,000-row cap on the real data (1,245 core rows).
+    ("/v1/sales/by-category-state", {"group_by": "category_month", "date_from": "2018-01-01"}),
     ("/v1/orders", {"window": "all", "sort": "-gmv_brl"}),
     ("/v1/deliveries", {"maturity": "all", "sort": "-delivery_days"}),
     ("/v1/reviews", {"maturity": "not_mature", "has_comment": "true"}),

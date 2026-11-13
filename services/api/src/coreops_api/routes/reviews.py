@@ -14,7 +14,15 @@ from coreops_api.auth.deps import require
 from coreops_api.auth.permissions import Permission
 from coreops_api.db import ReadConn
 from coreops_api.marts.params import DateRangeQuery, PageQuery, StateCode, StrictQuery
-from coreops_api.marts.query import Listing, Paged, date_filters, fetch_page, group_label, order_by
+from coreops_api.marts.query import (
+    Listing,
+    Paged,
+    date_filters,
+    fetch_capped,
+    fetch_page,
+    group_label,
+    order_by,
+)
 from coreops_api.marts.schemas import ReviewRecord, ReviewSummary
 from coreops_api.marts.scope import (
     Maturity,
@@ -119,7 +127,7 @@ def review_summary(
     if group is not None:
         stmt = stmt.group_by(group).order_by(group)
     data = []
-    for row in conn.execute(stmt).all():
+    for row in fetch_capped(conn, stmt):
         m = row._mapping
         data.append(
             ReviewSummary.model_validate(

@@ -12,7 +12,13 @@ from coreops_api.auth.deps import require
 from coreops_api.auth.permissions import Permission
 from coreops_api.db import ReadConn
 from coreops_api.marts.params import Category, DateRangeQuery, StateCode, StrictQuery
-from coreops_api.marts.query import Listing, date_filters, equals_filters, to_models
+from coreops_api.marts.query import (
+    Listing,
+    date_filters,
+    equals_filters,
+    fetch_capped,
+    to_models,
+)
 from coreops_api.marts.schemas import CategoryStateSales, SalesPoint
 from coreops_api.marts.scope import Scope, Window, read_meta, window_clause
 from coreops_api.marts.tables import fct_daily_sales, fct_daily_sales_by_category_state
@@ -60,7 +66,7 @@ def daily_sales(conn: ReadConn, q: Annotated[DailySalesQuery, Query()]) -> Listi
         .group_by(period)
         .order_by(period)
     )
-    data = to_models(conn.execute(stmt).all(), SalesPoint)
+    data = to_models(fetch_capped(conn, stmt), SalesPoint)
     return Listing(data=data, scope=Scope.from_meta(read_meta(conn), window=q.window))
 
 
@@ -86,7 +92,10 @@ class CategoryStateQuery(DateRangeQuery, StrictQuery):
 def sales_by_category_state(
     conn: ReadConn, q: Annotated[CategoryStateQuery, Query()]
 ) -> Listing[CategoryStateSales]:
-    """No order count: an order with items in two categories would be counted twice."""
+    """No order count: an order with items in two categories would be counted twice.
+
+    At most 1,000 rows (422 `too_many_rows` above that): category_month over the whole core
+    window is 1,245 rows on the real data, so narrow it by date range, category or state."""
     t = fct_daily_sales_by_category_state
     month = func.date_trunc("month", t.c.date_day).cast(t.c.date_day.type)
     keys: dict[CategoryStateGroup, list[ColumnElement[Any]]] = {
@@ -118,5 +127,5 @@ def sales_by_category_state(
         CategoryStateGroup.STATE_MONTH,
     )
     stmt = stmt.order_by(*group) if by_month else stmt.order_by(gmv.desc(), *group)
-    data = to_models(conn.execute(stmt).all(), CategoryStateSales)
+    data = to_models(fetch_capped(conn, stmt), CategoryStateSales)
     return Listing(data=data, scope=Scope.from_meta(read_meta(conn), window=q.window))

@@ -20,6 +20,7 @@ from coreops_api.marts.query import (
     Paged,
     date_filters,
     equals_filters,
+    fetch_capped,
     fetch_page,
     group_label,
     order_by,
@@ -142,7 +143,7 @@ def delivery_summary(
     )
     if group is not None:
         stmt = stmt.group_by(group).order_by(group)
-    rows = conn.execute(stmt).all()
+    rows = fetch_capped(conn, stmt)
     data = [
         DeliverySummary.model_validate(
             {**row._mapping, "group": group_label(row._mapping.get("group"))}

@@ -7,6 +7,7 @@ from typing import Any
 from pydantic import BaseModel
 from sqlalchemy import ColumnElement, Connection, Select, Table, func, select
 
+from coreops_api.errors import ApiError
 from coreops_api.marts.params import DateRangeQuery, PageQuery
 from coreops_api.marts.scope import Scope
 
@@ -81,3 +82,25 @@ def group_label(value: object) -> str | None:
     if isinstance(value, date):
         return value.isoformat()
     return str(value)
+
+
+# Unpaged results (sales series and groupings, summaries) are capped. Measured on the real data
+# (docs/phase-reports/phase-2.md), only sales by category x month goes over: 1,282 rows unfiltered.
+# A partial page of a chart's data would silently give wrong totals, so over the cap the request
+# is refused with a 422 that asks for a narrower filter, instead of being paged.
+MAX_UNPAGED_ROWS = 1000
+
+
+def fetch_capped(conn: Connection, stmt: Select[Any]) -> Sequence[Any]:
+    """All rows of `stmt`, or a 422 `too_many_rows` if there are more than MAX_UNPAGED_ROWS."""
+    count = conn.execute(
+        select(func.count()).select_from(stmt.order_by(None).subquery())
+    ).scalar_one()
+    if count > MAX_UNPAGED_ROWS:
+        raise ApiError(
+            422,
+            "too_many_rows",
+            f"This query returns {count:,} rows; the limit is {MAX_UNPAGED_ROWS:,}. "
+            "Narrow it with date_from/date_to, a category or a state.",
+        )
+    return conn.execute(stmt).all()
