@@ -2,21 +2,22 @@
 
 An AI operations platform for one fictional mid-size e-commerce company, built on real public data (the Olist Brazilian e-commerce dataset). One place for the company's data, dashboards, a chatbot and AI agents that handle day-to-day work.
 
-> **Status: Phase 0 (scaffold).** The repo layout, local stack and CI exist. There is no data, auth, dashboard, chatbot or agent yet. See [docs/architecture.md](docs/architecture.md) for what is planned and what is working, and [docs/phase-reports/](docs/phase-reports/) for each phase's evidence.
+> **Status: Phase 2 (API and auth).** The data warehouse (Phase 1) and an authenticated read API over it (Phase 2) work. There is no dashboard, chatbot or agent yet. See [docs/architecture.md](docs/architecture.md) for what is planned and what is working, and [docs/phase-reports/](docs/phase-reports/) for each phase's evidence.
 
 ## Quickstart
 
 Requirements: Docker, plus `uv`, Node 24 and `pnpm` for running tests and linters outside containers.
 
 ```bash
-cp .env.example .env      # then edit secrets
-make up                   # Postgres + API + web
+cp .env.example .env      # then replace EVERY change-me value (the API refuses placeholders)
+make up                   # Postgres, one-shot setup (roles, migrations, demo users), API, web
 ```
 
 | Service | URL |
 |---|---|
 | Web | http://localhost:3001 |
 | API health | http://localhost:8001/health |
+| API docs (Swagger, "Authorize" logs in) | http://localhost:8001/docs |
 | Postgres | localhost:5433 |
 
 Host ports are non-default on purpose (another project uses the defaults on the dev machine) and can be changed in `.env`.
@@ -29,16 +30,29 @@ Put a Kaggle API token in `.env` (`KAGGLE_API_TOKEN`), or place `brazilian-ecomm
 
 ```bash
 make db-up           # Postgres only
-make db-roles        # coreops_dbt, coreops_app, coreops_chatbot_ro
+make db-roles        # coreops_dbt, coreops_app, coreops_chatbot_ro, coreops_migrator
 make data-download   # fetch + verify against the committed manifest
 make data-load       # CSVs -> raw (idempotent)
 make dbt-deps        # dbt_utils
 make dbt-build       # staging -> intermediate -> marts, with tests
-make access-check    # prove the chatbot role's limits
+make access-check    # prove the chatbot and API roles' limits (after make db-migrate)
 make dq-report       # docs/phase-reports/phase-1-data-quality.md
 ```
 
 Every "current" figure uses `COREOPS_AS_OF_DATE` (2018-08-19). The rules behind it are in the [data quality report](docs/phase-reports/phase-1-data-quality.md).
+
+### Use the API (Phase 2)
+
+`make up` runs the setup for you. To do it from the host instead: `make db-roles && make db-migrate && make seed-users` (or `make api-setup`). Four demo users exist, `exec@`, `analyst@`, `support@` and `admin@coreops.example`, with the passwords you set in `DEMO_*_PASSWORD`.
+
+```bash
+TOKEN=$(curl -s -X POST localhost:8001/v1/auth/login \
+  --data-urlencode username=analyst@coreops.example \
+  --data-urlencode "password=$DEMO_ANALYST_PASSWORD" | jq -r .access_token)
+curl -s localhost:8001/v1/deliveries/summary -H "Authorization: Bearer $TOKEN" | jq
+```
+
+Tokens last 30 minutes and there is no refresh token. What each role can read, and how the window and maturity rules apply to each endpoint, is in [docs/plans/phase-2.md](docs/plans/phase-2.md). The OpenAPI spec is committed at [docs/api/openapi.json](docs/api/openapi.json) (`make openapi` regenerates it). `make contract-test` checks the API against your built marts.
 
 ## Repo layout
 
