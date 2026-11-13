@@ -21,6 +21,8 @@ COPY pyproject.toml uv.lock .python-version ./
 COPY services/api/pyproject.toml services/api/pyproject.toml
 COPY services/agents/pyproject.toml services/agents/pyproject.toml
 COPY packages/core/pyproject.toml packages/core/pyproject.toml
+# Every workspace member's metadata must be present for a --frozen sync.
+COPY pipelines/pyproject.toml pipelines/pyproject.toml
 RUN uv sync --frozen --no-dev --package coreops-api --no-install-workspace
 
 # 2) Source code, then install the workspace packages themselves.

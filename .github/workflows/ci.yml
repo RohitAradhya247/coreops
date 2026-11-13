@@ -66,8 +66,82 @@ jobs:
       - run: uv sync --all-packages --frozen
       - run: uv run ruff check .
       - run: uv run ruff format --check .
-      - run: uv run mypy services packages
+      - run: uv run mypy services packages pipelines
       - run: uv run pytest -v
+
+  pipeline:
+    name: Data pipeline (loader, dbt build)
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: pgvector/pgvector:0.8.2-pg16-trixie
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d ci"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+          --shm-size 512m
+    # CI-only values; the real ones live in .env. The full dataset is not in
+    # git, so this job runs the real commands on the SYNTHETIC fixtures.
+    env:
+      DB_HOST_PORT: "5432"
+      POSTGRES_DB: ci
+      POSTGRES_USER: ci
+      POSTGRES_PASSWORD: ci
+      COREOPS_DBT_PASSWORD: ci-dbt
+      COREOPS_APP_PASSWORD: ci-app
+      COREOPS_CHATBOT_PASSWORD: ci-chatbot
+      COREOPS_AS_OF_DATE: "2018-08-19"
+      PGPASSWORD: ci
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.3.3
+        with:
+          version: "0.13.8"
+          python-version: "3.12"
+          enable-cache: true
+      - run: uv sync --all-packages --frozen
+      - name: Fixtures match their generator
+        run: |
+          uv run python -I pipelines/tests/fixtures/make_olist_fixtures.py
+          git diff --exit-code pipelines/tests/fixtures
+      - name: Create roles (twice, must be idempotent)
+        run: |
+          uv run python -m coreops_pipelines.roles
+          uv run python -m coreops_pipelines.roles
+      - name: Load fixtures into raw
+        run: uv run python -m coreops_pipelines.load --source pipelines/tests/fixtures/olist
+      - name: Reload unchanged files (skipped) and forced (same result)
+        run: |
+          uv run python -m coreops_pipelines.load --source pipelines/tests/fixtures/olist
+          uv run python -m coreops_pipelines.load --source pipelines/tests/fixtures/olist --force
+      - name: Check row accounting
+        run: |
+          psql -h localhost -U ci -d ci -v ON_ERROR_STOP=1 -At -c "
+            SELECT count(*) FROM raw.olist_orders;
+            SELECT count(*) FROM raw._load_rejects;
+            SELECT count(*) FROM raw._load_log WHERE status = 'success'
+              AND rows_read <> rows_loaded + rows_rejected;" | tee counts.txt
+          test "$(paste -sd, counts.txt)" = "24,2,0"
+      - name: dbt deps
+        run: uv run python -m coreops_pipelines.dbt_run deps
+      - name: dbt build (every model, data test and unit test)
+        run: uv run python -m coreops_pipelines.dbt_run build
+      - name: Check window and maturity counts in meta_as_of
+        run: |
+          psql -h localhost -U ci -d ci -v ON_ERROR_STOP=1 -At -c "
+            SELECT concat_ws(',', orders_total, orders_launch_2016, orders_core,
+                             orders_censored_tail_2018, core_orders_mature, core_orders_not_mature)
+            FROM marts.meta_as_of;" | tee meta.txt
+          test "$(cat meta.txt)" = "24,1,19,4,15,4"
+      - name: Chatbot role access on the built marts
+        run: uv run python -m coreops_pipelines.access_check
 
   web:
     name: Web (eslint, prettier, tsc, vitest, build)

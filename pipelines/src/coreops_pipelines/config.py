@@ -1,0 +1,78 @@
+"""Pipeline settings, read from the environment and the repo's `.env` file."""
+
+from datetime import date
+from pathlib import Path
+
+from pydantic import Field, SecretStr, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class PipelineSettings(BaseSettings):
+    """Typed view of the variables in `.env` that the pipelines use.
+
+    The pipelines run on the host, so they reach Postgres on localhost through
+    the published port (DB_HOST_PORT), not on the compose network.
+    """
+
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    # Where downloaded data lives. Outside the repo so worktree cleanup can't delete it.
+    data_dir: Path = Field(default=Path("~/dev/coreops-data"))
+
+    db_host: str = "localhost"
+    db_host_port: int = 5433
+    postgres_db: str
+    # Owner role: only used to create the other roles.
+    postgres_user: str
+    postgres_password: SecretStr
+    coreops_dbt_password: SecretStr
+    coreops_app_password: SecretStr
+    coreops_chatbot_password: SecretStr
+
+    # Role names. The defaults are the real roles; only the tests set other names
+    # (coreops_test_*), because roles are cluster-wide and the tests must never alter these.
+    coreops_dbt_role: str = "coreops_dbt"
+    coreops_app_role: str = "coreops_app"
+    coreops_chatbot_role: str = "coreops_chatbot_ro"
+
+    # Kaggle credentials. Either the newer single token or the legacy username + key.
+    kaggle_api_token: SecretStr | None = None
+    kaggle_username: str | None = None
+    kaggle_key: SecretStr | None = None
+
+    # The single "today" for every current metric. Unset until the tail rule is approved.
+    coreops_as_of_date: date | None = None
+
+    log_level: str = "INFO"
+
+    @field_validator("data_dir")
+    @classmethod
+    def _expand_home(cls, value: Path) -> Path:
+        return value.expanduser()
+
+    @field_validator(
+        "coreops_as_of_date", "kaggle_api_token", "kaggle_username", "kaggle_key", mode="before"
+    )
+    @classmethod
+    def _blank_is_none(cls, value: object) -> object:
+        return None if value == "" else value
+
+    @property
+    def olist_dir(self) -> Path:
+        return self.data_dir / "olist"
+
+    def conninfo(self, user: str, password: SecretStr) -> str:
+        """libpq connection string for psycopg (password kept out of logs by the caller)."""
+        return (
+            f"host={self.db_host} port={self.db_host_port} dbname={self.postgres_db} "
+            f"user={user} password={password.get_secret_value()}"
+        )
+
+    def owner_conninfo(self) -> str:
+        return self.conninfo(self.postgres_user, self.postgres_password)
+
+    def dbt_conninfo(self) -> str:
+        return self.conninfo(self.coreops_dbt_role, self.coreops_dbt_password)
+
+    def chatbot_conninfo(self) -> str:
+        return self.conninfo(self.coreops_chatbot_role, self.coreops_chatbot_password)

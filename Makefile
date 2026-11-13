@@ -3,7 +3,7 @@
 COMPOSE := docker compose -f infra/docker-compose.yml --env-file .env
 WEB     := pnpm --dir apps/web
 
-.PHONY: help up down logs ps test test-py test-web lint fmt
+.PHONY: help up down logs ps test test-py test-web lint fmt db-up db-roles data-download data-load dq-report dbt-deps dbt-build dbt access-check
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
@@ -31,7 +31,7 @@ test-web: ## Web tests
 lint: ## Lint and type-check everything
 	uv run ruff check .
 	uv run ruff format --check .
-	uv run mypy services packages
+	uv run mypy services packages pipelines
 	$(WEB) lint
 	$(WEB) format:check
 	$(WEB) typecheck
@@ -40,3 +40,32 @@ fmt: ## Auto-format everything
 	uv run ruff format .
 	uv run ruff check --fix .
 	$(WEB) format
+
+# --- Data pipelines (Phase 1). Run on the host against Postgres on DB_HOST_PORT. ---
+
+db-up: ## Start only Postgres, in the background
+	$(COMPOSE) up -d --wait db
+
+db-roles: ## Create or update the coreops_dbt / coreops_app / coreops_chatbot_ro roles
+	uv run python -m coreops_pipelines.roles
+
+data-download: ## Download Olist to DATA_DIR and verify checksums (ARGS=--write-manifest once)
+	uv run python -m coreops_pipelines.download $(ARGS)
+
+data-load: ## Load the Olist CSVs into raw, idempotent (ARGS=--force to reload)
+	uv run python -m coreops_pipelines.load $(ARGS)
+
+dbt-deps: ## Install dbt packages (dbt_utils) into pipelines/dbt/dbt_packages
+	uv run python -m coreops_pipelines.dbt_run deps
+
+dbt-build: ## Build and test every dbt model with the as-of date from .env
+	uv run python -m coreops_pipelines.dbt_run build
+
+dbt: ## Any dbt command, e.g. make dbt ARGS="test --select staging"
+	uv run python -m coreops_pipelines.dbt_run $(ARGS)
+
+dq-report: ## Write docs/phase-reports/phase-1-data-quality.md from the raw schema
+	uv run python -m coreops_pipelines.dq_report
+
+access-check: ## Prove what coreops_chatbot_ro can and cannot do on the built marts
+	uv run python -m coreops_pipelines.access_check

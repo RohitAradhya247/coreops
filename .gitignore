@@ -23,6 +23,7 @@ build/
 pipelines/**/target/
 pipelines/**/dbt_packages/
 pipelines/**/logs/
+pipelines/**/.user.yml
 
 # Node / Next.js
 node_modules/

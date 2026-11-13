@@ -1,0 +1,17 @@
+{
+  "required_status_checks": {
+    "strict": true,
+    "checks": [
+      { "context": "Secret scan (gitleaks)", "app_id": 15368 },
+      { "context": "Python (ruff, mypy, pytest)", "app_id": 15368 },
+      { "context": "Web (eslint, prettier, tsc, vitest, build)", "app_id": 15368 },
+      { "context": "docker-compose smoke test", "app_id": 15368 },
+      { "context": "Data pipeline (loader, dbt build)", "app_id": 15368 }
+    ]
+  },
+  "enforce_admins": true,
+  "required_pull_request_reviews": null,
+  "restrictions": null,
+  "allow_force_pushes": false,
+  "allow_deletions": false
+}

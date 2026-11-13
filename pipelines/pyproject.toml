@@ -1,0 +1,25 @@
+[project]
+name = "coreops-pipelines"
+version = "0.0.1"
+description = "CoreOps data pipelines: Olist download, raw load, data quality evidence"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "coreops-core",
+  "pydantic-settings>=2.11",
+  "psycopg[binary]>=3.2",
+  "structlog>=25.4",
+  # Kaggle CLI, called as a subprocess so the token only lives in its environment.
+  "kaggle>=2.2",
+  # kaggle 2.2.5 imports six but does not declare it.
+  "six>=1.17",
+  "matplotlib>=3.10",
+  "dbt-core>=1.12.7,<1.13",
+  "dbt-postgres>=1.11.0,<1.12",
+]
+
+[tool.uv.sources]
+coreops-core = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.9,<0.14"]
+build-backend = "uv_build"

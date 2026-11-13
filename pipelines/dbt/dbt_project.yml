@@ -1,0 +1,53 @@
+name: coreops
+version: "1.0.0"
+profile: coreops
+config-version: 2
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+analysis-paths: ["analyses"]
+clean-targets: ["target", "dbt_packages"]
+
+flags:
+  send_anonymous_usage_stats: false
+
+# The business rules approved on 2026-11-13 (docs/phase-reports/phase-1/dq-notes.md).
+# The as-of date itself is NOT here: it comes from COREOPS_AS_OF_DATE (see macros/as_of_date.sql).
+vars:
+  # First purchase date of the `core` window. Earlier orders are `launch_2016`.
+  core_window_start: "2017-01-01"
+  # Outcome maturity N: p99 of purchase-to-delivery days for delivered core orders purchased in
+  # the reference period below (48.4), rounded up. Delivery and review metrics count core orders
+  # purchased <= as-of date - N. Approved 2026-11-13 (dq-notes.md).
+  outcome_maturity_days: 49
+  # Reference period for N: core orders purchased from core_window_start up to (not including)
+  # this date. Ends well before the tail, so slow deliveries had time to arrive (no censoring).
+  maturity_reference_end: "2018-05-01"
+  # Date the tail rule and maturity flag were approved, recorded in marts.meta_as_of.
+  rule_approved_on: "2026-11-13"
+  # p99 check (tests/assert_maturity_days_cover_p99.sql) needs this many delivered reference orders.
+  maturity_check_min_orders: 1000
+  # The 27 federative units (26 states + DF), for accepted_values on customer/seller state.
+  brazil_uf_codes: [AC, AL, AM, AP, BA, CE, DF, ES, GO, MA, MG, MS, MT, PA, PB, PE, PI, PR, RJ, RN, RO, RR, RS, SC, SE, SP, TO]
+
+models:
+  coreops:
+    staging:
+      +schema: staging
+      +materialized: view
+    intermediate:
+      +schema: intermediate
+      +materialized: view
+    marts:
+      +schema: marts
+      +materialized: table
+
+seeds:
+  coreops:
+    +schema: staging
+
+on-run-end:
+  # Backstop for ALTER DEFAULT PRIVILEGES (make db-roles): marts are dropped and recreated.
+  - "{{ grant_marts_select() }}"

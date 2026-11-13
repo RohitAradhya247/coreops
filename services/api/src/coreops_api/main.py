@@ -12,8 +12,8 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from coreops_api.config import Settings
 from coreops_api.db import build_engine
-from coreops_api.logging import configure_logging
 from coreops_api.routes import health
+from coreops_core.logging import configure_logging
 
 log = structlog.get_logger(__name__)
 

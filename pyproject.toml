@@ -3,7 +3,7 @@
 # tool configuration.
 
 [tool.uv.workspace]
-members = ["services/api", "services/agents", "packages/core"]
+members = ["services/api", "services/agents", "packages/core", "pipelines"]
 
 [dependency-groups]
 dev = [
@@ -23,16 +23,30 @@ target-version = "py312"
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "N", "SIM", "RUF"]
 
+[tool.ruff.lint.per-file-ignores]
+# Fixture data tables are easier to read one row per line.
+"pipelines/tests/fixtures/*.py" = ["E501"]
+
 [tool.ruff.lint.isort]
-known-first-party = ["coreops_api", "coreops_core", "coreops_agents"]
+known-first-party = ["coreops_api", "coreops_core", "coreops_agents", "coreops_pipelines"]
 
 [tool.mypy]
 python_version = "3.12"
 strict = true
 plugins = ["pydantic.mypy"]
-mypy_path = ["services/api/src", "services/agents/src", "packages/core/src"]
+mypy_path = [
+  "services/api/src",
+  "services/agents/src",
+  "packages/core/src",
+  "pipelines/src",
+]
 explicit_package_bases = true
 
 [tool.pytest.ini_options]
-testpaths = ["services/api/tests", "services/agents/tests", "packages/core/tests"]
+testpaths = [
+  "services/api/tests",
+  "services/agents/tests",
+  "packages/core/tests",
+  "pipelines/tests",
+]
 addopts = ["--import-mode=importlib", "-ra"]
