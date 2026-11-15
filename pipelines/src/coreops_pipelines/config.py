@@ -18,6 +18,8 @@ class PipelineSettings(BaseSettings):
 
     # Where downloaded data lives. Outside the repo so worktree cleanup can't delete it.
     data_dir: Path = Field(default=Path("~/dev/coreops-data"))
+    # Where `make rag-model` caches the embedding model (Phase 4). Also outside the repo.
+    embedding_cache_dir: Path = Field(default=Path("~/dev/coreops-data/models"))
 
     db_host: str = "localhost"
     db_host_port: int = 5433
@@ -56,7 +58,7 @@ class PipelineSettings(BaseSettings):
     # `make db-roles` refuses .env.example placeholder passwords unless this is true (CI only).
     allow_placeholder_secrets: bool = False
 
-    @field_validator("data_dir")
+    @field_validator("data_dir", "embedding_cache_dir")
     @classmethod
     def _expand_home(cls, value: Path) -> Path:
         return value.expanduser()

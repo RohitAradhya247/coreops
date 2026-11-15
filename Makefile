@@ -3,7 +3,7 @@
 COMPOSE := docker compose -f infra/docker-compose.yml --env-file .env
 WEB     := pnpm --dir apps/web
 
-.PHONY: help up down logs ps test test-py test-web lint fmt db-up db-roles data-download data-load dq-report dbt-deps dbt-build dbt access-check db-migrate seed-users api-setup openapi contract-test trace-check
+.PHONY: rag-model rag-index help up down logs ps test test-py test-web lint fmt db-up db-roles data-download data-load dq-report dbt-deps dbt-build dbt access-check db-migrate seed-users api-setup openapi contract-test trace-check
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
@@ -69,6 +69,12 @@ dq-report: ## Write docs/phase-reports/phase-1-data-quality.md from the raw sche
 
 access-check: ## Prove what each chat login and the API role can and cannot do (after dbt-build)
 	uv run python -m coreops_pipelines.access_check
+
+rag-model: ## Download the embedding model once and check it against the committed manifest
+	uv run python -m coreops_pipelines.rag_index model
+
+rag-index: ## Chunk, embed and store pipelines/docs in rag.* as the migrator (ARGS=--force)
+	uv run python -m coreops_pipelines.rag_index index $(ARGS)
 
 # --- API database setup (Phase 2). Run on the host against Postgres on DB_HOST_PORT. ---
 

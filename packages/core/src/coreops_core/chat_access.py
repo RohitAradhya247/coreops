@@ -104,7 +104,10 @@ VIEWS: tuple[View, ...] = (
             Column("gmv_orders", "bigint", "Orders that count for GMV (the n of AOV)", count=True),
             Column("items", "numeric", "Items in GMV-eligible orders", count=True),
             Column(
-                "gmv_brl", "numeric", "Gross merchandise value, BRL (items + freight)", money=True
+                "gmv_brl",
+                "numeric",
+                "GMV, BRL: item prices of GMV-eligible orders (freight is separate)",
+                money=True,
             ),
             Column("freight_brl", "numeric", "Freight, BRL", money=True),
         ),
