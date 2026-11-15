@@ -88,5 +88,7 @@ trace-check: ## Run each dashboard chart's documented SQL and compare it with th
 	uv run python -m coreops_pipelines.trace_check
 
 contract-test: ## Check the API against the real marts as coreops_app (after dbt-build, api-setup)
-	set -a && . ./.env && set +a && \
-	COREOPS_CONTRACT_DATABASE_URL="$$DATABASE_URL" uv run pytest -m contract services/api/tests -v
+	@# Only the two variables the test needs, never the whole .env (see CLAUDE.md).
+	COREOPS_CONTRACT_DATABASE_URL="$$(grep '^DATABASE_URL=' .env | cut -d= -f2-)" \
+	DEMO_ADMIN_PASSWORD="$$(grep '^DEMO_ADMIN_PASSWORD=' .env | cut -d= -f2-)" \
+	uv run pytest -m contract services/api/tests -v

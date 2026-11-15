@@ -17,6 +17,7 @@ Rohit and a separate reviewer check every phase before the next one starts. Foll
 5. If a requirement is unclear, ask. Don't guess and carry on.
 6. Commit in small, logical steps with clear messages. One phase lives on its own branch (`phase-N-short-name`) until it's approved. Branches named `claude/*` are throwaway tool branches; the phase branches (and their PRs) are the record.
 7. Secrets go in `.env` only. `.env` is gitignored. Commit a `.env.example` with placeholder values.
+   Never export the whole `.env` into a shell (no `set -a && . ./.env`, no `export $(cat .env)`). Pass only the variables a command needs, e.g. `DEMO_ADMIN_PASSWORD="$(grep '^DEMO_ADMIN_PASSWORD=' .env | cut -d= -f2-)" cmd`. Exported secrets leak into every child process and change what tests see.
 8. Raw data files are gitignored. Scripts download or load them.
 9. After each phase, write `docs/learning/phase-N.md`: a plain-language walkthrough of what was built, why each piece exists, how the pieces connect, and three or four points Rohit could use to explain it in an interview.
 
@@ -172,6 +173,7 @@ To be settled in the plan for the phase named, before that phase's code is writt
 - Power BI embedding approach: Embedded capacity, Pro/PPU workspace, or fallback only (Phase 6)
 - Azure budget alert and teardown script (Phase 7)
 - Web client addresses (Phase 7): set `WEB_TRUSTED_PROXIES` to Azure's ingress, and make the web app reachable only through that ingress (see `docs/plans/phase-3.md`, section 1)
+- Web container loopback (Phase 7): nothing else may share the web container's network namespace or loopback (no sidecars, no co-located processes), because the client-address module always trusts 127.0.0.1 and ::1 (see `docs/phase-reports/phase-3.md`)
 - EDGAR User-Agent contact email, supplied by Rohit (Phase 8)
 
 ## Coding standards
