@@ -3,7 +3,7 @@
 COMPOSE := docker compose -f infra/docker-compose.yml --env-file .env
 WEB     := pnpm --dir apps/web
 
-.PHONY: rag-model rag-index help up down logs ps test test-py test-web lint fmt db-up db-roles data-download data-load dq-report dbt-deps dbt-build dbt access-check db-migrate seed-users api-setup openapi contract-test trace-check
+.PHONY: chat-parity rag-model rag-index help up down logs ps test test-py test-web lint fmt db-up db-roles data-download data-load dq-report dbt-deps dbt-build dbt access-check db-migrate seed-users api-setup openapi contract-test trace-check
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
@@ -92,6 +92,10 @@ openapi: ## Write the OpenAPI spec to docs/api/openapi.json (CI fails if it is s
 
 trace-check: ## Run each dashboard chart's documented SQL and compare it with the API (stack up)
 	uv run python -m coreops_pipelines.trace_check
+	uv run python -m coreops_pipelines.chat_parity
+
+chat-parity: ## Chat views (as each chat login) vs the API: the same numbers under the same rules
+	uv run python -m coreops_pipelines.chat_parity
 
 contract-test: ## Check the API against the real marts as coreops_app (after dbt-build, api-setup)
 	@# Only the two variables the test needs, never the whole .env (see CLAUDE.md).

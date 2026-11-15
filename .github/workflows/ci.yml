@@ -283,6 +283,8 @@ jobs:
         run: pnpm e2e
       - name: Every chart's SQL matches the API (make trace-check)
         run: uv run python -m coreops_pipelines.trace_check
+      - name: The chat views give the API's numbers, as each chat login (make chat-parity)
+        run: uv run python -m coreops_pipelines.chat_parity
       - name: Screenshots on the fixture data (artifact only)
         if: always()
         working-directory: apps/web
