@@ -37,7 +37,7 @@ export function HorizontalBarChart({
     const color = tone === "negative" ? CHART_COLORS.negative : CHART_COLORS.series;
     const rows = [...data].reverse(); // ECharts draws category axes bottom-up
     return {
-      grid: { left: 8, right: 24, top: 8, bottom: 24, containLabel: true },
+      grid: { left: 8, right: 24, top: reference ? 28 : 8, bottom: 24, containLabel: true },
       xAxis: {
         type: "value",
         splitNumber: 4,
@@ -82,7 +82,12 @@ export function HorizontalBarChart({
                 symbol: "none",
                 silent: true,
                 lineStyle: { color: CHART_COLORS.text, type: "dashed", width: 1 },
-                label: { formatter: reference.label, color: CHART_COLORS.text },
+                label: {
+                  formatter: reference.label,
+                  color: CHART_COLORS.text,
+                  position: "end",
+                  distance: 6,
+                },
                 data: [{ xAxis: reference.value }],
               }
             : undefined,
