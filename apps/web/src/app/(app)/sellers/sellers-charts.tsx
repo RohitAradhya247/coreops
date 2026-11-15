@@ -133,7 +133,12 @@ function SellerTable({ view, rows }: { view: SellersView; rows: SellerRecord[] }
                 </span>
               </td>
               <td className={cell}>{formatDays(s.avg_delivery_days)}</td>
-              <td className={cell}>{formatScore(s.avg_review_score)}</td>
+              <td className={cell}>
+                {formatScore(s.avg_review_score)}
+                <span className="block text-xs text-ink-muted">
+                  {formatN(s.mature_reviews, "review")}
+                </span>
+              </td>
             </tr>
           ))}
         </tbody>
@@ -212,9 +217,6 @@ export async function SellersTable({ view }: { view: SellersView }) {
       subtitle="GMV and orders over the core window; late rate and review score over mature orders"
       requests={[request]}
       filtersApplied={labels(view)}
-      notes={[
-        "The seller mart doesn't record how many reviews each review score rests on; the late rate's n is shown.",
-      ]}
       wide
     >
       {body}
@@ -241,7 +243,7 @@ export async function SellersScatter({ view }: { view: SellersView }) {
     lines: [
       `Seller ${shortId(s.seller_id)} (${place(s)})`,
       `Late rate ${formatPercent(s.late_rate, 1)} (${formatN(s.mature_delivered_orders, "delivered order")})`,
-      `Review score ${formatScore(s.avg_review_score)}`,
+      `Review score ${formatScore(s.avg_review_score)} (${formatN(s.mature_reviews, "review")})`,
       `GMV ${formatBRL(s.gmv_brl)}`,
     ],
   }));
@@ -263,7 +265,7 @@ export async function SellersScatter({ view }: { view: SellersView }) {
         rows: rows.map((s) => ({
           seller: `${shortId(s.seller_id)} ${place(s)}`,
           late: `${formatPercent(s.late_rate, 1)} (${formatN(s.mature_delivered_orders, "order")})`,
-          score: formatScore(s.avg_review_score),
+          score: `${formatScore(s.avg_review_score)} (${formatN(s.mature_reviews, "review")})`,
           gmv: formatBRL(s.gmv_brl),
         })),
       }}

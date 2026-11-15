@@ -252,7 +252,7 @@ SELECT o.customer_state AS "group", count(*) AS reviews, avg(r.review_score) AS 
 - **Endpoint:** `GET /v1/sellers`
 - **Fixed parameters:** `limit=50`
 - **Filters → parameters:** `seller_state` → `state`, `min_orders` → `min_mature_delivered_orders`, `sort` → `sort`, `page` → `offset = (page − 1) × 50`
-- **Mart:** `marts.dim_sellers` (columns: `seller_id`, `seller_city`, `seller_state`, `core_orders`, `gmv_brl`, `mature_delivered_orders`, `late_rate`, `avg_delivery_days`, `avg_review_score`)
+- **Mart:** `marts.dim_sellers` (columns: `seller_id`, `seller_city`, `seller_state`, `core_orders`, `gmv_brl`, `mature_delivered_orders`, `late_rate`, `avg_delivery_days`, `mature_reviews`, `avg_review_score`)
 - **Computed in the web app:** None. Seller metrics cover the whole core window (GMV, orders) and mature orders (late rate, review score); the date filter doesn't apply.
 - **Checked by `make trace-check`:** yes
 
@@ -266,10 +266,10 @@ SELECT * FROM marts.dim_sellers WHERE mature_delivered_orders >= 30 ORDER BY gmv
 - **Endpoint:** `GET /v1/sellers`
 - **Fixed parameters:** `limit=500`, `sort=-gmv_brl`
 - **Filters → parameters:** `seller_state` → `state`, `min_orders` → `min_mature_delivered_orders`
-- **Mart:** `marts.dim_sellers` (columns: `seller_id`, `gmv_brl`, `late_rate`, `avg_review_score`, `mature_delivered_orders`)
+- **Mart:** `marts.dim_sellers` (columns: `seller_id`, `gmv_brl`, `late_rate`, `avg_review_score`, `mature_delivered_orders`, `mature_reviews`)
 - **Computed in the web app:** None: one dot per seller; dot area follows GMV.
 - **Checked by `make trace-check`:** yes
 
 ```sql
-SELECT seller_id, gmv_brl, late_rate, avg_review_score, mature_delivered_orders FROM marts.dim_sellers WHERE mature_delivered_orders >= 30 ORDER BY gmv_brl DESC NULLS LAST, seller_id LIMIT 500
+SELECT seller_id, gmv_brl, late_rate, avg_review_score, mature_delivered_orders, mature_reviews FROM marts.dim_sellers WHERE mature_delivered_orders >= 30 ORDER BY gmv_brl DESC NULLS LAST, seller_id LIMIT 500
 ```

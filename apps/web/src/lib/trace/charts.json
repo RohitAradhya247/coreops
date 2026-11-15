@@ -381,6 +381,7 @@
         "mature_delivered_orders",
         "late_rate",
         "avg_delivery_days",
+        "mature_reviews",
         "avg_review_score"
       ],
       "web": "None. Seller metrics cover the whole core window (GMV, orders) and mature orders (late rate, review score); the date filter doesn't apply.",
@@ -394,6 +395,7 @@
           "core_orders",
           "mature_delivered_orders",
           "late_rate",
+          "mature_reviews",
           "avg_review_score"
         ],
         "paged": true
@@ -413,15 +415,22 @@
         "gmv_brl",
         "late_rate",
         "avg_review_score",
-        "mature_delivered_orders"
+        "mature_delivered_orders",
+        "mature_reviews"
       ],
       "web": "None: one dot per seller; dot area follows GMV.",
-      "sql": "SELECT seller_id, gmv_brl, late_rate, avg_review_score, mature_delivered_orders FROM marts.dim_sellers WHERE mature_delivered_orders >= 30 ORDER BY gmv_brl DESC NULLS LAST, seller_id LIMIT 500",
+      "sql": "SELECT seller_id, gmv_brl, late_rate, avg_review_score, mature_delivered_orders, mature_reviews FROM marts.dim_sellers WHERE mature_delivered_orders >= 30 ORDER BY gmv_brl DESC NULLS LAST, seller_id LIMIT 500",
       "check": {
         "kind": "rows",
         "query": { "min_mature_delivered_orders": 30, "limit": 500, "sort": "-gmv_brl" },
         "key": "seller_id",
-        "fields": ["gmv_brl", "late_rate", "avg_review_score", "mature_delivered_orders"],
+        "fields": [
+          "gmv_brl",
+          "late_rate",
+          "avg_review_score",
+          "mature_delivered_orders",
+          "mature_reviews"
+        ],
         "paged": true
       }
     }
