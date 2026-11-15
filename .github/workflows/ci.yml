@@ -234,6 +234,15 @@ jobs:
             --data-urlencode "password=${DEMO_ANALYST_PASSWORD}" | jq -r .access_token)
           curl -s http://localhost:8001/v1/meta/as-of -H "Authorization: Bearer ${token}" \
             | jq -e '.error.code == "marts_unavailable"'
+      - name: With the placeholder API key the chatbot is off (503) and nothing else is
+        run: |
+          set -a && . ./.env && set +a
+          token=$(curl -fsS -X POST http://localhost:8001/v1/auth/login \
+            --data-urlencode "username=analyst@coreops.example" \
+            --data-urlencode "password=${DEMO_ANALYST_PASSWORD}" | jq -r .access_token)
+          curl -s -X POST http://localhost:8001/v1/chat/ask -H "Authorization: Bearer ${token}" \
+            -H "Content-Type: application/json" -d '{"question": "hi"}' \
+            | jq -e '.error.code == "chat_unconfigured"'
       - name: Logs on failure
         if: failure()
         run: docker compose -f infra/docker-compose.yml --env-file .env logs
@@ -265,10 +274,20 @@ jobs:
         run: |
           pnpm install --frozen-lockfile
           pnpm exec playwright install --with-deps chromium
-      - name: Use example env (placeholders allowed in CI only)
+      - name: Use example env (placeholders allowed in CI only; scripted chatbot answers)
         run: |
           cp .env.example .env
           echo "ALLOW_PLACEHOLDER_SECRETS=true" >> .env
+          echo "CHAT_SCRIPTED_LLM=true" >> .env
+      # The embedding model (bge-small-en-v1.5, ONNX, 67 MB): cached, checked against the
+      # committed manifest, mounted read-only into the API container.
+      - name: Cache the embedding model
+        uses: actions/cache@v4.3.0
+        with:
+          path: ~/dev/coreops-data/models
+          key: embedding-${{ hashFiles('packages/core/src/coreops_core/rag/embedding_manifest.json') }}
+      - name: Download and verify the embedding model (make rag-model)
+        run: uv run python -m coreops_pipelines.rag_index model
       - name: Start the stack with the production web build
         run: >-
           docker compose -f infra/docker-compose.yml -f infra/docker-compose.e2e.yml
@@ -278,7 +297,9 @@ jobs:
           uv run python -m coreops_pipelines.load --source pipelines/tests/fixtures/olist
           uv run python -m coreops_pipelines.dbt_run deps
           uv run python -m coreops_pipelines.dbt_run build
-      - name: End-to-end tests (each role, sessions, headers, CSP, accessibility)
+      - name: Index the company documents (make rag-index)
+        run: uv run python -m coreops_pipelines.rag_index index
+      - name: End-to-end tests (each role, sessions, headers, CSP, accessibility, chatbot)
         working-directory: apps/web
         run: pnpm e2e
       - name: Every chart's SQL matches the API (make trace-check)
