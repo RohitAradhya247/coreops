@@ -3,7 +3,18 @@ name = "coreops-core"
 version = "0.0.1"
 description = "Shared CoreOps Python code used by the API and the agents"
 requires-python = ">=3.12,<3.13"
-dependencies = ["structlog>=25.4", "psycopg[binary]>=3.2"]
+dependencies = [
+  "structlog>=25.4",
+  "psycopg[binary]>=3.2",
+  # Phase 4: LLM wrapper (coreops_core.llm), SQL checks (sqlsafe), RAG (rag).
+  "anthropic>=2.8,<3",
+  # sqlglot changes its AST between majors; the checker's tests pin the behaviour.
+  "sqlglot>=30.31,<31",
+  # ONNX Runtime embeddings (bge-small-en-v1.5) without PyTorch.
+  "fastembed>=0.9.1,<0.10",
+  "pgvector>=0.5.1",
+  "markdown-it-py>=3",
+]
 
 [build-system]
 requires = ["uv_build>=0.9,<0.14"]
