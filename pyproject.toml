@@ -11,6 +11,9 @@ dev = [
   "mypy>=1.18",
   "pytest>=8.4",
   "ruff==0.17.5", # keep in step with .pre-commit-config.yaml
+  # The chatbot eval (evals/chatbot) reads its question set from YAML.
+  "pyyaml>=6",
+  "types-pyyaml>=6",
 ]
 
 [tool.uv]
@@ -48,7 +51,10 @@ testpaths = [
   "services/agents/tests",
   "packages/core/tests",
   "pipelines/tests",
+  "evals",
 ]
+# The repo root, so `evals.chatbot` imports as a package.
+pythonpath = ["."]
 addopts = ["--import-mode=importlib", "-ra"]
 markers = [
   "contract: against real dbt-built marts; needs COREOPS_CONTRACT_DATABASE_URL (CI pipeline job)",

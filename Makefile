@@ -3,7 +3,7 @@
 COMPOSE := docker compose -f infra/docker-compose.yml --env-file .env
 WEB     := pnpm --dir apps/web
 
-.PHONY: chat-parity rag-model rag-index help up down logs ps test test-py test-web lint fmt db-up db-roles data-download data-load dq-report dbt-deps dbt-build dbt access-check db-migrate seed-users api-setup openapi contract-test trace-check
+.PHONY: eval-chatbot chat-parity rag-model rag-index help up down logs ps test test-py test-web lint fmt db-up db-roles data-download data-load dq-report dbt-deps dbt-build dbt access-check db-migrate seed-users api-setup openapi contract-test trace-check
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
@@ -31,7 +31,7 @@ test-web: ## Web tests
 lint: ## Lint and type-check everything
 	uv run ruff check .
 	uv run ruff format --check .
-	uv run mypy services packages pipelines conftest.py
+	uv run mypy services packages pipelines evals conftest.py
 	$(WEB) lint
 	$(WEB) format:check
 	$(WEB) typecheck
@@ -102,3 +102,6 @@ contract-test: ## Check the API against the real marts as coreops_app (after dbt
 	COREOPS_CONTRACT_DATABASE_URL="$$(grep '^DATABASE_URL=' .env | cut -d= -f2-)" \
 	DEMO_ADMIN_PASSWORD="$$(grep '^DEMO_ADMIN_PASSWORD=' .env | cut -d= -f2-)" \
 	uv run pytest -m contract services/api/tests pipelines/tests -v
+
+eval-chatbot: ## Chatbot eval on the running stack (needs a real key). ARGS="--split dev --label x --budget-usd 10"
+	uv run python -m evals.chatbot.run $(ARGS)
