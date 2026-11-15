@@ -37,6 +37,13 @@ def build_settings(**overrides: Any) -> Settings:
         "database_url": UNREACHABLE_DB,
         "jwt_secret": TEST_JWT_SECRET,
         "cors_origins": "http://localhost:3001",
+        # Never pick up a real key or chat logins from the environment.
+        "anthropic_api_key": None,
+        "chat_scripted_llm": False,
+        "chat_eval_key": None,
+        "chat_exec_database_url": None,
+        "chat_support_database_url": None,
+        "chat_analyst_database_url": None,
     }
     values.update(overrides)
     return Settings(**values)

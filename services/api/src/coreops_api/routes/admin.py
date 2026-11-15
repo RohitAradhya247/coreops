@@ -1,4 +1,4 @@
-"""Admin only: read the audit log and list users. Reading the audit log is audited too."""
+"""Admin only: read the audit log, the chatbot's turns, and list users. Reads are audited too."""
 
 import uuid
 from datetime import UTC, date, datetime, time, timedelta
@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field, IPvAnyAddress
 from sqlalchemy import Connection, select
 
-from coreops_api.app_tables import audit_log
+from coreops_api.app_tables import audit_log, chat_turns
 from coreops_api.auth.deps import require
 from coreops_api.auth.permissions import Permission
 from coreops_api.auth.roles import Role
@@ -109,3 +109,63 @@ def _users(conn: Connection) -> list[UserEntry]:
 )
 def read_users(conn: ReadConn) -> list[UserEntry]:
     return _users(conn)
+
+
+class ChatTurnEntry(BaseModel):
+    """One chatbot question as recorded (plan section 9)."""
+
+    id: uuid.UUID
+    occurred_at: datetime
+    request_id: uuid.UUID
+    conversation_id: uuid.UUID
+    user_email: str
+    role: str
+    scope: str
+    question: str
+    route: str | None
+    refusal_kind: str | None
+    sql_attempts: list[dict[str, Any]]
+    executed_sql: str | None
+    views_used: list[str]
+    row_count: int | None
+    chunks: list[dict[str, Any]]
+    answer: str | None
+    citations: list[dict[str, Any]]
+    rules_applied: list[dict[str, Any]]
+    grounding: dict[str, Any] | None
+    status: str
+    error_code: str | None
+    total_cost_usd: float
+    duration_ms: float
+    eval_run: str | None
+
+
+class ChatTurnPage(BaseModel):
+    data: list[ChatTurnEntry]
+    page: PageInfo
+
+
+class ChatTurnQuery(PageQuery):
+    SORTABLE: ClassVar[tuple[str, ...]] = ("occurred_at",)
+    DEFAULT_SORT: ClassVar[str] = "-occurred_at"
+
+    user_email: str | None = Field(default=None, max_length=254)
+    status: str | None = Field(default=None, max_length=20)
+
+
+@router.get(
+    "/chat-turns",
+    summary="Chatbot questions, SQL, documents and answers, newest first",
+    dependencies=[Depends(require(Permission.AUDIT_READ))],
+)
+def read_chat_turns(conn: ReadConn, q: Annotated[ChatTurnQuery, Query()]) -> ChatTurnPage:
+    t = chat_turns
+    stmt = select(t)
+    if q.user_email:
+        stmt = stmt.where(t.c.user_email == q.user_email.strip().lower())
+    if q.status:
+        stmt = stmt.where(t.c.status == q.status)
+    descending = (q.sort or q.DEFAULT_SORT).startswith("-")
+    stmt = stmt.order_by(t.c.occurred_at.desc() if descending else t.c.occurred_at.asc())
+    data, page = fetch_page(conn, stmt, q, ChatTurnEntry)
+    return ChatTurnPage(data=data, page=page)
