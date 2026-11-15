@@ -150,6 +150,7 @@ dim_sellers = Table(
     Column("mature_delivered_orders", BigInteger),
     Column("late_rate", Numeric),
     Column("avg_delivery_days", Numeric),
+    Column("mature_reviews", BigInteger),
     Column("avg_review_score", Numeric),
 )
 

@@ -80,6 +80,8 @@ def test_filters(client: TestClient, tokens: dict[Role, str]) -> None:
     assert {r["order_id"] for r in commented["data"]} == {fx.ORDER_IDS["o3"], fx.ORDER_IDS["o4"]}
     sellers = call(client, tokens, "/v1/sellers", min_mature_delivered_orders=2).json()["data"]
     assert [s["seller_id"] for s in sellers] == [fx.SP_SELLER]
+    # The review score comes with its n (mature orders with a review score).
+    assert (sellers[0]["mature_reviews"], sellers[0]["avg_review_score"]) == (2, 4.5)
 
 
 def test_order_detail_includes_items(client: TestClient, tokens: dict[Role, str]) -> None:
