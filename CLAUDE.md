@@ -171,6 +171,7 @@ To be settled in the plan for the phase named, before that phase's code is writt
 - Verifier: what counts as a claim to check, and its LLM cost (Phase 5)
 - Power BI embedding approach: Embedded capacity, Pro/PPU workspace, or fallback only (Phase 6)
 - Azure budget alert and teardown script (Phase 7)
+- Web client addresses (Phase 7): set `WEB_TRUSTED_PROXIES` to Azure's ingress, and make the web app reachable only through that ingress (see `docs/plans/phase-3.md`, section 1)
 - EDGAR User-Agent contact email, supplied by Rohit (Phase 8)
 
 ## Coding standards

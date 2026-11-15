@@ -101,7 +101,10 @@ services:
       context: ../apps/web
       target: dev
     environment:
-      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8001}
+      # The browser never calls the API; the web server does, inside the compose network.
+      API_INTERNAL_URL: http://api:8000
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
+      WEB_TRUSTED_PROXIES: ${WEB_TRUSTED_PROXIES:-}
     ports:
       - "${WEB_HOST_PORT:-3001}:3000"
     volumes:
