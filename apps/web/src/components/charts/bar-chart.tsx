@@ -40,7 +40,12 @@ export function HorizontalBarChart({
       grid: { left: 8, right: 24, top: 8, bottom: 24, containLabel: true },
       xAxis: {
         type: "value",
-        axisLabel: { formatter: (v: number) => axisLabel(kind, v), color: CHART_COLORS.axis },
+        splitNumber: 4,
+        axisLabel: {
+          formatter: (v: number) => axisLabel(kind, v),
+          color: CHART_COLORS.axis,
+          hideOverlap: true,
+        },
         splitLine: { lineStyle: { color: CHART_COLORS.grid } },
       },
       yAxis: {

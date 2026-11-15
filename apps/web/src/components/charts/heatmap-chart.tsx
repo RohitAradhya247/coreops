@@ -39,14 +39,19 @@ export function HeatmapChart({ xLabels, yLabels, cells, kind, description }: Hea
       yAxis: {
         type: "category",
         data: yLabels,
+        // Largest category (index 0) at the top.
+        inverse: true,
         axisTick: { show: false },
         axisLine: { show: false },
         axisLabel: { color: CHART_COLORS.text, width: 170, overflow: "truncate" },
       },
       visualMap: {
+        // Colour by the value (index 2), not the display string after it.
+        dimension: 2,
         min: 0,
         max,
         calculable: false,
+        text: [axisLabel(kind, max), axisLabel(kind, 0)],
         orient: "horizontal",
         left: "center",
         bottom: 0,

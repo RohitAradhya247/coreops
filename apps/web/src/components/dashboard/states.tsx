@@ -3,10 +3,7 @@ import Link from "next/link";
 import type { ApiFailure } from "@/lib/api/failure";
 import { formatCount } from "@/lib/format/numbers";
 
-export interface NarrowOption {
-  label: string;
-  href: string;
-}
+import type { NarrowOption } from "@/lib/dashboard";
 
 interface ChartErrorProps {
   failure: ApiFailure;
