@@ -180,6 +180,8 @@ jobs:
         run: |
           pnpm gen:api
           git diff --exit-code src/lib/api/schema.d.ts
+      - name: Traceability doc matches the chart registry (docs/dashboards/traceability.md)
+        run: pnpm trace:docs --check
       - run: pnpm lint
       - run: pnpm format:check
       - run: pnpm typecheck
