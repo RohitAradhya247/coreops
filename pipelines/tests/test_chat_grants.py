@@ -13,23 +13,16 @@ from psycopg import errors, sql
 
 from coreops_core.chat_access import CHAT_SCHEMA, VIEWS, Scope, grant_statements, visible_columns
 from coreops_core.db_roles import apply_chat_grants
+from coreops_core.testing import catalog_view_statements
 from coreops_pipelines.config import PipelineSettings
 from coreops_pipelines.roles import apply, role_names
 
 
 def create_catalog_views(conninfo: str) -> None:
-    """One empty-row view per catalog entry, with the catalog's columns and types."""
+    """One empty view per catalog entry, with the catalog's columns and types."""
     with psycopg.connect(conninfo, autocommit=True) as conn:
-        for view in VIEWS:
-            columns = sql.SQL(", ").join(
-                sql.SQL("NULL::{} AS {}").format(sql.SQL(c.type), sql.Identifier(c.name))
-                for c in view.columns
-            )
-            conn.execute(
-                sql.SQL("CREATE OR REPLACE VIEW {}.{} AS SELECT {} WHERE false").format(
-                    sql.Identifier(CHAT_SCHEMA), sql.Identifier(view.name), columns
-                )
-            )
+        for statement in catalog_view_statements(rows=0):
+            conn.execute(statement.encode())
 
 
 @pytest.fixture

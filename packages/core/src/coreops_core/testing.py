@@ -64,3 +64,30 @@ class PgServer:
     def url(self, dbname: str, user: str, password: str) -> str:
         """SQLAlchemy URL (psycopg 3) for another role on another database of this server."""
         return f"postgresql+psycopg://{user}:{password}@{self.host}:{self.port}/{dbname}"
+
+
+def catalog_view_statements(rows: int = 0) -> list[str]:
+    """CREATE OR REPLACE VIEW for every chat view, with the catalog's columns and types.
+
+    For DB tests only (run as the dbt test role): `rows` synthetic rows per view, built from
+    generate_series, so grants, the executor and the row limit can be tested without dbt.
+    """
+    from coreops_core.chat_access import CHAT_SCHEMA, VIEWS
+
+    values = {
+        "text": "'v' || g",
+        "date": "date '2018-01-01' + g",
+        "timestamp": "timestamp '2018-01-01' + g * interval '1 hour'",
+        "bigint": "g::bigint",
+        "integer": "g::integer",
+        "numeric": "g::numeric",
+        "boolean": "g % 2 = 0",
+    }
+    out: list[str] = []
+    for view in VIEWS:
+        columns = ", ".join(f"({values[c.type]})::{c.type} AS {c.name}" for c in view.columns)
+        out.append(
+            f"CREATE OR REPLACE VIEW {CHAT_SCHEMA}.{view.name} AS "
+            f"SELECT {columns} FROM generate_series(1, {int(rows)}) AS g"
+        )
+    return out
