@@ -12,7 +12,8 @@ Four dashboards and a sign-in page on top of the Phase 2 API, built to the appro
 - **Traceability.** A chart registry (`charts.json`) with each chart's endpoint, parameters, mart and equivalent SQL. Chart code reads it; `docs/dashboards/traceability.md` is generated from it; each chart's Source panel shows the exact request; `make trace-check` runs the SQL and compares it with the API.
 - **Security headers** with a per-request nonce CSP, set in `proxy.ts`.
 - **Design.** Token module as the only colour source (validated for colour-blind separation), Source Sans 3 self-hosted from an npm package, responsive to 360 px, keyboard and screen-reader friendly.
-- **Tests and CI.** 181 Vitest tests, 22 Playwright tests, and a new sixth CI check, `Web end-to-end (Playwright)`.
+- **Tests and CI.** 188 Vitest tests, 22 Playwright tests, and a new sixth CI check, `Web end-to-end (Playwright)`.
+- **Screenshot review fixes (2026-11-15):** partial periods drawn hollow and named on every time series; value and n beside every bar; small samples ranked after the rest; the Orders headline reconciled with the AOV n; markers on every line point. Residual censoring measured (see below).
 - **Review follow-ups (2026-11-15, after your answers):** `dim_sellers` gained `mature_reviews`, so every seller review score shows its n; the headline AOV is now in `make trace-check`, compared to the cent with SQL for the default view and for 2017, with the rounding rule in the traceability doc; two CLAUDE.md additions (never export the whole `.env`; a Phase 7 decision on the web container's loopback).
 
 ## Files added or changed
@@ -27,6 +28,23 @@ Compared with `main` (the first 11 commits: 117 files, +11,907 / −437; the fol
 - **Infra and CI:** `infra/docker-compose.yml` (web env, fixed web address, API `TRUSTED_PROXIES`), `infra/docker-compose.e2e.yml`, `.github/workflows/ci.yml`, `infra/github/branch-protection.json`, `infra/github/README.md`, `Makefile` (`trace-check`), `.env.example`
 - **Follow-ups:** `pipelines/dbt/models/marts/dim_sellers.sql` and `_marts.yml` (`mature_reviews` and four tests); `services/api/src/coreops_api/marts/{tables,schemas}.py`, `services/api/tests/{mart_fixture,test_mart_endpoints}.py`; `docs/api/openapi.json` and `apps/web/src/lib/api/schema.d.ts` (regenerated); `apps/web/src/app/(app)/sellers/sellers-charts.tsx`; `apps/web/src/lib/format/numbers.ts` (`headlineAov`), `apps/web/scripts/headline-aov.mjs`, `apps/web/scripts/trace-docs.mjs`, `charts.json`, `trace_check.py` and its tests; `.github/workflows/ci.yml` (Node in the Python job); `Makefile` (`contract-test` passes only its two variables); `CLAUDE.md`
 - **Docs:** `docs/plans/phase-3.md`, `docs/dashboards/traceability.md` (generated), `docs/phase-reports/phase-3/` (11 screenshots), `docs/learning/phase-3.md`, `docs/architecture.md`, `README.md`, `CLAUDE.md` (Phase 7 open decision on `WEB_TRUSTED_PROXIES`), this report
+
+## Screenshot review fixes
+1. **The last month of the monthly outcome charts is kept and marked partial, not left out.** Late rate by month and average score by month draw Jul 2018 as a hollow ochre point and say "Partial month, drawn hollow: Jul 2018 covers 1 Jul 2018 only (n = 156 delivered orders)" (161 reviews on the score chart). The Sales trend now uses the same rule: Aug 2018, which ends on 19 Aug, is hollow and named. One function (`lib/periods.ts`) decides what is partial for every time series, from the counted range the API reports.
+   **Residual censoring**, measured on the real marts (mature orders with no delivery date and not cancelled or unavailable at export, by purchase month):
+
+   | Month | Mature orders | Delivered | Cancelled or unavailable | Undelivered, not cancelled | Share |
+   |---|---|---|---|---|---|
+   | Apr 2018 | 6,939 | 6,798 | 20 | 121 | 1.74% |
+   | May 2018 | 6,873 | 6,749 | 40 | 84 | 1.22% |
+   | Jun 2018 | 6,167 | 6,096 | 22 | 49 | 0.79% |
+   | Jul 2018 (1 Jul only) | 161 | 156 | 0 | 5 | 3.11% |
+
+   For comparison, the months long settled (Jan 2017 to Mar 2018) run from 1.04% to 4.63% (Jan 2017 highest, Feb 2018 lowest). The last three full mature months are inside that range and falling, so the share isn't material and none of them is marked. Jul 2018 is already marked as partial. The rule used for "material": above the range of the long-settled months.
+2. **Every bar shows its value and n** ("0.00% (n = 8)"), so a 0% on a small sample is visible as one: Pará, Piauí, Rondônia and Sergipe on the seller-state chart.
+3. **Ranked bar charts put small samples after the rest**, still sorted and hatched, with groups that have no value last (customer state, seller state, review score by state).
+4. **The Orders headline says what it counts**: "All orders placed, including 1,160 cancelled, unavailable or without items; 96,731 have GMV (the AOV's n)". On the real core window, 97,891 orders = 96,731 with GMV + 1,155 cancelled or unavailable + 5 eligible orders with no items (counted in SQL; the page shows the combined 1,160, since the sales endpoints don't split it).
+5. **Line charts show a marker on every point** (4 px instead of 8 px when there are more than 60 points). The screenshot test now runs with reduced motion, so screenshots no longer catch the line mid-animation, as the first Sales screenshot of this round did.
 
 ## How to run it
 ```bash
@@ -44,13 +62,14 @@ make contract-test                          # API declarations vs the real marts
 
 ## Tests
 All run on 2026-11-15.
-- `pnpm test` (Vitest) → **Test Files 16 passed (16), Tests 181 passed (181)**.
+- `pnpm test` (Vitest) → **Test Files 17 passed (17), Tests 188 passed (188)** after the screenshot review fixes (181 before them; new tests for partial periods, ranking, the orders note).
 - `pnpm e2e` (Playwright, Chromium) → **22 passed, 4 skipped** (the 4 are the screenshot tests, which run only with `SCREENSHOT_DIR`). Run three ways:
   - against the dev stack on the real marts: 22 passed;
   - against the production web build (`docker-compose.e2e.yml`) on the real marts: 22 passed, re-run after the last code change: 22 passed;
   - as CI will, on a throwaway compose project with `.env.example` and the fixture marts (load, `dbt build` → PASS=151): 22 passed; `pnpm e2e:screenshots` → 4 passed;
-  - after the follow-ups, against the production build on the real marts: 22 passed, and the screenshots were retaken (`05` now shows each review score's n).
-- `make trace-check` on the **real marts**, after the follow-ups → `trace_check_done charts=16 failed=[]`, **3,922 values compared** (3,370 before; plus `mature_reviews` on 550 seller rows and the two headline AOVs). Headline AOV, page code vs SQL, to the cent: whole core window **137.62** = 137.62; 2017 **137.66** = 137.66. On the fixture marts (before the follow-ups) → 16 matched, but the two seller checks compare 0 values there (no fixture seller has 30 mature deliveries).
+  - after the follow-ups, against the production build on the real marts: 22 passed, and the screenshots were retaken (`05` now shows each review score's n);
+  - after the screenshot review fixes, against the production build on the real marts: 22 passed; screenshots retaken (4 passed).
+- `make trace-check` on the **real marts**, after the follow-ups and again after the screenshot review fixes → `trace_check_done charts=16 failed=[]`, **3,922 values compared** (3,370 before; plus `mature_reviews` on 550 seller rows and the two headline AOVs). Headline AOV, page code vs SQL, to the cent: whole core window **137.62** = 137.62; 2017 **137.66** = 137.66. On the fixture marts (before the follow-ups) → 16 matched, but the two seller checks compare 0 values there (no fixture seller has 30 mature deliveries).
 - `make contract-test` on the real marts after the API change → **2 passed** (declared columns, including `mature_reviews`, match `information_schema`; every endpoint answers 200 as `coreops_app`).
 - `dbt build` on the real data after the model change → **PASS=155** (151 before; 4 new `dim_sellers` tests).
 - `uv run pytest -q` with only `TEST_DATABASE_URL` set → **321 passed, 2 skipped** (Phase 2's 313 + 8 trace-check tests). Before the follow-ups: 319 passed, 2 skipped, also with `.env` moved aside. (A first run with all of `.env` exported into the shell gave 2 failures in `test_download.py`, because the exported Kaggle token changes what those tests see. That is how the run was invoked, not a code change, and it is why CLAUDE.md now says never to export the whole `.env`.)
@@ -111,7 +130,7 @@ All six checks passed on draft PR #4 at `4ee898c` (run [43683059383](https://git
 | docker-compose smoke test | pass | 1 m 19 s |
 | Web end-to-end (Playwright) | pass: dbt PASS=155 on the fixtures, Playwright 22 passed and 4 skipped, trace-check 16 charts with none failed, screenshots 4 passed | 3 m 31 s |
 
-This commit only adds this section, so it triggers a new run that this report doesn't cover.
+Later commits (this section, then the screenshot review fixes) trigger new runs that this table doesn't cover.
 
 ## Open questions for Rohit
 None. Answered on 2026-11-15: push and open a draft PR; add a mature review count to `dim_sellers`; keep the headline AOV in the browser but check it in trace-check; add the loopback decision for Phase 7; never export the whole `.env`.

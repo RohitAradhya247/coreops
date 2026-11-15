@@ -12,9 +12,13 @@ import { COOKIE_NAME, chartsSettled, fakeToken, signIn } from "./support";
 const dir = process.env.SCREENSHOT_DIR;
 test.skip(!dir, "SCREENSHOT_DIR not set");
 
+// Charts skip their draw animation under reduced motion, so screenshots show finished charts.
+test.beforeEach(async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+});
+
 async function shot(page: Page, name: string) {
   await chartsSettled(page);
-  await page.waitForTimeout(600); // let chart animations finish
   await page.screenshot({ path: path.join(dir!, `${name}.png`), fullPage: true });
 }
 
