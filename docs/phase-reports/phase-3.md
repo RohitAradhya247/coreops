@@ -77,7 +77,7 @@ All run on 2026-11-15.
 - **[PASS]** The custom server shuts down cleanly. Evidence: `docker compose stop web` → `web_server_stopping signal=SIGTERM`, `web_server_stopped`, exit code 0, in 0.2 s.
 - **[PASS]** Every seller review score shows its n (review follow-up 2). Evidence: `dim_sellers.mature_reviews` with 4 dbt tests (PASS=155), API field and contract test (2 passed), regenerated spec and types, trace-check comparing it on 550 seller rows; screenshot `05` (e.g. 4.10, n = 990 reviews).
 - **[PASS]** Headline AOV checked to the cent against SQL (review follow-up 3). Evidence above; the rule is in `docs/dashboards/traceability.md`.
-- **[CI]** All six checks passing on GitHub: result in the CI section below.
+- **[PASS]** All six CI checks pass on GitHub. Evidence: the CI section below (PR #4, `4ee898c`).
 - **[FAIL]** Branch protection applied to `main`. Carried over: still waiting on GitHub Pro. The JSON now lists six checks.
 
 ## Shortcuts, stubs or anything faked
@@ -100,7 +100,18 @@ All run on 2026-11-15.
 - No `TODO(stub)` added in Phase 3.
 
 ## CI on GitHub
-Filled in after the push.
+All six checks passed on draft PR #4 at `4ee898c` (run [43683059383](https://github.com/RohitAradhya247/coreops/actions/runs/43683059383)):
+
+| Check | Result | Time |
+|---|---|---|
+| Secret scan (gitleaks) | pass | 7 s |
+| Python (ruff, mypy, pytest) | pass: 321 passed, 2 skipped | 1 m 9 s |
+| Data pipeline (loader, dbt build) | pass | 53 s |
+| Web (eslint, prettier, tsc, vitest, build) | pass | 1 m 15 s |
+| docker-compose smoke test | pass | 1 m 19 s |
+| Web end-to-end (Playwright) | pass: dbt PASS=155 on the fixtures, Playwright 22 passed and 4 skipped, trace-check 16 charts with none failed, screenshots 4 passed | 3 m 31 s |
+
+This commit only adds this section, so it triggers a new run that this report doesn't cover.
 
 ## Open questions for Rohit
 None. Answered on 2026-11-15: push and open a draft PR; add a mature review count to `dim_sellers`; keep the headline AOV in the browser but check it in trace-check; add the loopback decision for Phase 7; never export the whole `.env`.
