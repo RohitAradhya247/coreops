@@ -63,7 +63,7 @@ flowchart LR
   PBI -.embed.-> WEB
 ```
 
-### What runs today (after Phase 2)
+### What runs today (after Phase 3)
 
 ```mermaid
 flowchart LR
@@ -71,22 +71,22 @@ flowchart LR
   F -->|"make data-load<br/>as coreops_dbt"| RAW[(raw)]
   RAW -->|"make dbt-build<br/>COREOPS_AS_OF_DATE"| STG[(staging)] --> INT[(intermediate)] --> MARTS[(marts<br/>+ meta_as_of)]
   SETUP[setup, one-shot<br/>roles · Alembic · demo users] -->|"as coreops_migrator"| APPS[(app<br/>users · audit_log)]
-  B((Browser / curl)) -->|":8001 POST /v1/auth/login<br/>GET /v1/... Bearer JWT"| API[api<br/>FastAPI, as coreops_app]
+  B((Browser)) -->|":3001 pages, Server Actions<br/>httpOnly session cookie"| SRV[web: server.mjs<br/>strips client-address headers,<br/>sets one X-Forwarded-For]
+  SRV --> NEXT[Next.js server<br/>proxy.ts: CSP nonce, session check<br/>pages render server-side]
+  NEXT -->|"api:8000 Bearer JWT from the cookie<br/>X-Forwarded-For (trusted from 172.31.250.10 only)"| API[api<br/>FastAPI, as coreops_app]
+  C((curl / Swagger)) -->|":8001"| API
   API -->|"SELECT, read-only tx"| MARTS
   API -->|"read users<br/>INSERT audit row per request"| APPS
-  MARTS -.->|"SELECT only<br/>make access-check"| BOT[coreops_chatbot_ro]
-  B -->|":3001"| WEB[web<br/>Next.js dev server]
+  MARTS -.->|"SELECT only<br/>make access-check, make trace-check"| BOT[coreops_chatbot_ro]
 ```
 
-All schemas live in the same `db` container (host port 5433). The web app doesn't call the data endpoints yet; that's Phase 3.
-
-The home page is static HTML; the "API online" badge is fetched from the browser, which is why the web app uses `http://localhost:8001` (the host port), not the compose service name.
+All schemas live in the same `db` container (host port 5433). The browser never calls the API and never sees the token: the Next.js server holds it in an httpOnly cookie and makes every API call itself, so the CSP can say `connect-src 'self'`. Charts are client components that get plain data as props.
 
 ## 3. Modules
 
 | Folder | Purpose | Language | Becomes real in | Status |
 |---|---|---|---|---|
-| `apps/web/` | Dashboards, chat UI, admin pages | TypeScript, Next.js | Phase 3 | Scaffold: home page + API badge |
+| `apps/web/` | Dashboards, chat UI, admin pages | TypeScript, Next.js | Phase 3 | Working: sign-in, four dashboards (16 chart sections, 18 registry entries), custom server, typed client generated from the OpenAPI spec |
 | `services/api/` | Auth, mart read endpoints, chatbot and agent endpoints, audit log | Python, FastAPI | Phase 2 | Working: JWT login, 4 roles, 18 data/admin routes, audit log, Alembic migrations |
 | `services/agents/` | Agent graphs, tools, verifier. A library the API imports, not a separate service | Python, LangGraph | Phase 5 | Placeholder package |
 | `packages/core/` | Code shared by the Python packages: logging, Postgres roles and grants (`db_roles`), the placeholder-secret check, test helpers; later the LLM wrapper (`coreops_core.llm`) | Python | Phase 1–4 | Shared code working; LLM wrapper still `TODO(stub)` |
@@ -117,14 +117,17 @@ The three Python packages are members of one uv workspace (root `pyproject.toml`
    - Delivery and review summaries always count mature orders only (no parameter changes that), clip date ranges at the maturity cut, and return null with n = 0 instead of 0.
    - Sales endpoints default to the core window; the response names the window used.
    Dashboards, the chatbot's SQL tool, the agents and Power BI all sit on the same marts, so every number has one source.
-4. **Documents (Phase 4).** Synthetic docs in `pipelines/docs/` are chunked, embedded locally (bge-small or similar) and stored with pgvector in the `rag` schema.
-5. **Filings (Phase 8).** SEC 10-K/10-Q filings follow the same path with section-aware chunking.
+4. **Show (Phase 3).** The dashboards call the API from the Next.js server with types generated from `docs/api/openapi.json`. Every chart is registered in `apps/web/src/lib/trace/charts.json` with its endpoint, parameters, mart and equivalent SQL; `docs/dashboards/traceability.md` is generated from it, each chart's Source panel shows the exact request, and `make trace-check` runs the SQL and compares it with the API. Money stays as decimal strings and is added as integer cents; every rate shows its n; the one grouping over the 1,000-row cap (category × month) is requested a year at a time.
+5. **Documents (Phase 4).** Synthetic docs in `pipelines/docs/` are chunked, embedded locally (bge-small or similar) and stored with pgvector in the `rag` schema.
+6. **Filings (Phase 8).** SEC 10-K/10-Q filings follow the same path with section-aware chunking.
 
 ## 5. Request flow
 
 **Data request (Phase 2):** client → FastAPI → request id → JWT check (HS256, 30 min, user re-read from `app.users` on every request) → permission check (`require(Permission.X)`, one role map) → query `marts` → one row in `app.audit_log` → JSON response. If the audit insert fails, the client gets 503 and no data. Login (`POST /v1/auth/login`) is rate limited per email and per client IP, counted from failed-login rows in the audit log.
 
 Role access (approved 2026-11-13): exec sees sales, seller metrics and summaries; support sees order, delivery, review and customer records but no revenue; analyst sees every mart; admin also reads the audit log and user list. The OpenAPI spec is committed at `docs/api/openapi.json`.
+
+**Dashboard page (Phase 3):** browser → `server.mjs` (drops every client-address header, sets `X-Forwarded-For` to the socket peer or the nearest untrusted hop behind `WEB_TRUSTED_PROXIES`) → `proxy.ts` (CSP nonce, security headers; no cookie → sign in; expired token → "your session ended") → page → `GET /v1/auth/me` (role and permissions from the database) → page guard (`forbidden()` → HTTP 403 if the role lacks the page's permission) → each chart, in its own Suspense boundary, calls its endpoint with the cookie's token → any 401 sends the user to sign in and back to the same URL. Sign-in and sign-out are Server Actions: same-origin POSTs only (Next compares `Origin` with `Host`), and the cookie is `SameSite=Lax`.
 
 **Chatbot (Phase 4–5):** question → router decides SQL, RAG or both →
 - SQL tool: LLM writes SQL, checked against an allow-list, run as a read-only DB user over `marts`
@@ -164,7 +167,7 @@ Mart grants survive dbt's drop-and-recreate through `ALTER DEFAULT PRIVILEGES` p
 | `db`: `pgvector/pgvector:0.8.2-pg16-trixie` | 5433 | Azure Database for PostgreSQL Flexible Server (`vector` in `azure.extensions`) |
 | `setup`: one-shot, API image, `python -m coreops_api.setup all` | — | Container Apps job (Phase 7) |
 | `api`: `services/api/Dockerfile` | 8001 | Azure Container Apps |
-| `web`: `apps/web/Dockerfile` (`dev` target locally, `prod` standalone target in cloud) | 3001 | Azure Container Apps |
+| `web`: `apps/web/Dockerfile`, `node server.mjs` (`dev` target locally; `prod` standalone build in the e2e stack and the cloud); fixed address 172.31.250.10 so the API trusts its `X-Forwarded-For` | 3001 | Azure Container Apps, reachable only through the ingress (`WEB_TRUSTED_PROXIES`) |
 | `.env` | — | Azure Key Vault |
 
 Ports are non-default because another project uses the defaults on the dev machine. All three come from `.env`.
@@ -175,7 +178,7 @@ Ports are non-default because another project uses the defaults on the dev machi
 |---|---|---|
 | docker-compose stack (db, setup, api, web) with healthchecks | Working | Phase 0 / 2 |
 | API `/health`, `/health/db` | Working | Phase 0 |
-| Web home page with live API badge | Working | Phase 0 |
+| Web home page with live API badge | Replaced by sign-in and dashboards | Phase 0 / 3 |
 | CI: gitleaks, Python, web, compose smoke test | Working | Phase 0 |
 | CI: data pipeline job (fixture load ×3, dbt build, meta_as_of counts, chatbot access) | Working | Phase 1 |
 | `packages/core`, `services/agents` | Placeholder | Phase 0 |
@@ -187,7 +190,10 @@ Ports are non-default because another project uses the defaults on the dev machi
 | Auth (JWT, 4 roles, login rate limit), mart read endpoints, append-only audit log, Alembic migrations | Working | Phase 2 |
 | API on `coreops_app`; compose `setup` service; committed OpenAPI spec with CI drift check | Working | Phase 2 |
 | CI: API contract tests on dbt-built marts; smoke-test logins per role | Working | Phase 2 |
-| Dashboards | Planned | Phase 3 |
+| Sign-in with an httpOnly session cookie, role-filtered navigation, 403 pages, CSP and security headers | Working | Phase 3 |
+| Dashboards: sales, delivery, satisfaction, sellers; filters in the URL; traceability doc and `make trace-check` | Working | Phase 3 |
+| CI: generated-types and traceability drift checks; `Web end-to-end (Playwright)` job | Working | Phase 3 |
+| Per-IP login limit through the web server | Works, but locally every browser shares the Docker gateway address; meaningful from Phase 7 | Phase 3 |
 | Chatbot (SQL + RAG + router) | Planned | Phase 4 |
 | Agents, verifier, LLM cost tracking | Planned | Phase 5 |
 | Power BI | Planned | Phase 6 |
