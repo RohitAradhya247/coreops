@@ -1,0 +1,16 @@
+# End-to-end test stack: the web app as the production build (server.mjs over the standalone
+# output), so the tests see the real CSP and headers. Used by CI's "Web end-to-end (Playwright)"
+# job and locally:
+#   docker compose -f infra/docker-compose.yml -f infra/docker-compose.e2e.yml --env-file .env up -d --build --wait
+# Plain http on localhost, so the session cookie can't be Secure; production refuses that unless
+# ALLOW_INSECURE_SESSION_COOKIE=true, which only this file sets.
+
+services:
+  web:
+    build:
+      target: prod
+    environment:
+      SESSION_COOKIE_SECURE: "false"
+      ALLOW_INSECURE_SESSION_COOKIE: "true"
+    # The production image has its build inside; don't mount the source over it.
+    volumes: !reset []

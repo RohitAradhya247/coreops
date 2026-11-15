@@ -21,7 +21,11 @@ export default async function LoginPage({
   const next = safeNext(typeof params.next === "string" ? params.next : null);
   const notice = reason ? (NOTICES[reason] ?? null) : null;
   return (
-    <main id="main" className="flex flex-1 items-start justify-center px-4 py-16 sm:py-24">
+    <main
+      id="main"
+      tabIndex={-1}
+      className="flex flex-1 items-start justify-center px-4 py-16 sm:py-24"
+    >
       <div className="w-full max-w-sm">
         <p className="text-lg font-semibold tracking-tight text-ink">CoreOps</p>
         <h1 className="mt-8 text-3xl font-semibold tracking-tight text-ink">Sign in</h1>

@@ -3,7 +3,7 @@
 COMPOSE := docker compose -f infra/docker-compose.yml --env-file .env
 WEB     := pnpm --dir apps/web
 
-.PHONY: help up down logs ps test test-py test-web lint fmt db-up db-roles data-download data-load dq-report dbt-deps dbt-build dbt access-check db-migrate seed-users api-setup openapi contract-test
+.PHONY: help up down logs ps test test-py test-web lint fmt db-up db-roles data-download data-load dq-report dbt-deps dbt-build dbt access-check db-migrate seed-users api-setup openapi contract-test trace-check
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
@@ -83,6 +83,9 @@ api-setup: ## Roles, migrations and demo users in one go (what the compose setup
 
 openapi: ## Write the OpenAPI spec to docs/api/openapi.json (CI fails if it is stale)
 	uv run python -m coreops_api.openapi_export
+
+trace-check: ## Run each dashboard chart's documented SQL and compare it with the API (stack up)
+	uv run python -m coreops_pipelines.trace_check
 
 contract-test: ## Check the API against the real marts as coreops_app (after dbt-build, api-setup)
 	set -a && . ./.env && set +a && \
