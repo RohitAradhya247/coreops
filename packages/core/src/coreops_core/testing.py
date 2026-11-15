@@ -14,11 +14,19 @@ from coreops_core.db_roles import RoleNames, RolePasswords
 TEST_ROLE_NAMES = RoleNames(
     dbt="coreops_test_dbt",
     app="coreops_test_app",
-    chatbot="coreops_test_chatbot_ro",
     migrator="coreops_test_migrator",
+    chat_exec="coreops_test_chat_exec",
+    chat_support="coreops_test_chat_support",
+    chat_analyst="coreops_test_chat_analyst",
+    retired_chatbot="coreops_test_chatbot_ro",
 )
 TEST_ROLE_PASSWORDS = RolePasswords(
-    dbt="test-dbt-pw", app="test-app-pw", chatbot="test-chatbot-pw", migrator="test-migrator-pw"
+    dbt="test-dbt-pw",
+    app="test-app-pw",
+    migrator="test-migrator-pw",
+    chat_exec="test-chat-exec-pw",
+    chat_support="test-chat-support-pw",
+    chat_analyst="test-chat-analyst-pw",
 )
 REAL_ROLE_NAMES: tuple[str, ...] = tuple(asdict(RoleNames()).values())
 

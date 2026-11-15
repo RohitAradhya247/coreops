@@ -1,0 +1,51 @@
+version: 2
+
+# The chatbot's views (docs/plans/phase-4.md, sections 1 and 3). Columns and per-scope grants are
+# defined in coreops_core.chat_access; a contract test compares the two.
+
+models:
+  - name: chat_meta_as_of
+    description: The rules in force, one row.
+  - name: chat_daily_sales
+    description: Daily sales, core window only.
+    columns:
+      - name: date_day
+        data_tests: [unique, not_null]
+  - name: chat_daily_sales_by_category_state
+    description: Daily sales by category and customer state, core window only.
+  - name: chat_orders
+    description: Orders, core window only, without outcome columns.
+    columns:
+      - name: order_id
+        data_tests: [unique, not_null]
+  - name: chat_order_items
+    description: Order items, core window only.
+  - name: chat_delivery_outcomes
+    description: Deliveries of mature orders only.
+    columns:
+      - name: order_id
+        data_tests: [unique, not_null]
+  - name: chat_review_outcomes
+    description: Reviews of mature orders only.
+    columns:
+      - name: order_id
+        data_tests: [unique, not_null]
+  - name: chat_delivery_daily
+    description: Mature deliveries aggregated per day x customer state x seller state.
+  - name: chat_review_daily
+    description: Mature reviews aggregated per day x customer state x score.
+  - name: chat_customers
+    description: Customers with at least one core-window order.
+    columns:
+      - name: customer_unique_id
+        data_tests: [unique, not_null]
+  - name: chat_sellers
+    description: Sellers.
+    columns:
+      - name: seller_id
+        data_tests: [unique, not_null]
+  - name: chat_products
+    description: Products.
+    columns:
+      - name: product_id
+        data_tests: [unique, not_null]

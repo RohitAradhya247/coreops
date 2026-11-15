@@ -46,7 +46,7 @@ fmt: ## Auto-format everything
 db-up: ## Start only Postgres, in the background
 	$(COMPOSE) up -d --wait db
 
-db-roles: ## Create or update the coreops_dbt / coreops_app / coreops_chatbot_ro roles
+db-roles: ## Create or update the roles (dbt, app, migrator, three chat logins); retire coreops_chatbot_ro
 	uv run python -m coreops_pipelines.roles
 
 data-download: ## Download Olist to DATA_DIR and verify checksums (ARGS=--write-manifest once)
@@ -67,7 +67,7 @@ dbt: ## Any dbt command, e.g. make dbt ARGS="test --select staging"
 dq-report: ## Write docs/phase-reports/phase-1-data-quality.md from the raw schema
 	uv run python -m coreops_pipelines.dq_report
 
-access-check: ## Prove what coreops_chatbot_ro can and cannot do on the built marts
+access-check: ## Prove what each chat login and the API role can and cannot do (after dbt-build)
 	uv run python -m coreops_pipelines.access_check
 
 # --- API database setup (Phase 2). Run on the host against Postgres on DB_HOST_PORT. ---
@@ -91,4 +91,4 @@ contract-test: ## Check the API against the real marts as coreops_app (after dbt
 	@# Only the two variables the test needs, never the whole .env (see CLAUDE.md).
 	COREOPS_CONTRACT_DATABASE_URL="$$(grep '^DATABASE_URL=' .env | cut -d= -f2-)" \
 	DEMO_ADMIN_PASSWORD="$$(grep '^DEMO_ADMIN_PASSWORD=' .env | cut -d= -f2-)" \
-	uv run pytest -m contract services/api/tests -v
+	uv run pytest -m contract services/api/tests pipelines/tests -v

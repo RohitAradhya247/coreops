@@ -102,7 +102,9 @@ jobs:
       POSTGRES_PASSWORD: ci
       COREOPS_DBT_PASSWORD: ci-dbt
       COREOPS_APP_PASSWORD: ci-app
-      COREOPS_CHATBOT_PASSWORD: ci-chatbot
+      COREOPS_CHAT_EXEC_PASSWORD: ci-chat-exec
+      COREOPS_CHAT_SUPPORT_PASSWORD: ci-chat-support
+      COREOPS_CHAT_ANALYST_PASSWORD: ci-chat-analyst
       COREOPS_MIGRATOR_PASSWORD: ci-migrator
       COREOPS_AS_OF_DATE: "2018-08-19"
       PGPASSWORD: ci
@@ -156,12 +158,12 @@ jobs:
           uv run python -m coreops_api.setup migrate
           uv run python -m coreops_api.setup seed-users
           uv run python -m coreops_api.setup seed-users
-      - name: Chatbot and API role access on the built marts
+      - name: Chat logins and API role access on the built marts and chat views
         run: uv run python -m coreops_pipelines.access_check
-      - name: API contract against the dbt-built marts, as coreops_app
+      - name: Contracts against the dbt-built marts and chat views, as coreops_app
         env:
           COREOPS_CONTRACT_DATABASE_URL: postgresql+psycopg://coreops_app:ci-app@localhost:5432/ci
-        run: uv run pytest -m contract services/api/tests -v
+        run: uv run pytest -m contract services/api/tests pipelines/tests -v
 
   web:
     name: Web (eslint, prettier, tsc, vitest, build)

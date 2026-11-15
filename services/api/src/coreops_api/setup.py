@@ -44,12 +44,18 @@ class SetupSettings(BaseSettings):
 
     coreops_dbt_password: SecretStr
     coreops_app_password: SecretStr
-    coreops_chatbot_password: SecretStr
     coreops_migrator_password: SecretStr
+    coreops_chat_exec_password: SecretStr
+    coreops_chat_support_password: SecretStr
+    coreops_chat_analyst_password: SecretStr
     coreops_dbt_role: str = "coreops_dbt"
     coreops_app_role: str = "coreops_app"
-    coreops_chatbot_role: str = "coreops_chatbot_ro"
     coreops_migrator_role: str = "coreops_migrator"
+    coreops_chat_exec_role: str = "coreops_chat_exec"
+    coreops_chat_support_role: str = "coreops_chat_support"
+    coreops_chat_analyst_role: str = "coreops_chat_analyst"
+    # Phase 1's chatbot role, retired in Phase 4 (setup drops it).
+    coreops_retired_chatbot_role: str = "coreops_chatbot_ro"
 
     demo_exec_password: SecretStr = Field(default=SecretStr(""))
     demo_analyst_password: SecretStr = Field(default=SecretStr(""))
@@ -63,16 +69,21 @@ class SetupSettings(BaseSettings):
         return db_roles.RoleNames(
             dbt=self.coreops_dbt_role,
             app=self.coreops_app_role,
-            chatbot=self.coreops_chatbot_role,
             migrator=self.coreops_migrator_role,
+            chat_exec=self.coreops_chat_exec_role,
+            chat_support=self.coreops_chat_support_role,
+            chat_analyst=self.coreops_chat_analyst_role,
+            retired_chatbot=self.coreops_retired_chatbot_role,
         )
 
     def role_passwords(self) -> db_roles.RolePasswords:
         return db_roles.RolePasswords(
             dbt=self.coreops_dbt_password.get_secret_value(),
             app=self.coreops_app_password.get_secret_value(),
-            chatbot=self.coreops_chatbot_password.get_secret_value(),
             migrator=self.coreops_migrator_password.get_secret_value(),
+            chat_exec=self.coreops_chat_exec_password.get_secret_value(),
+            chat_support=self.coreops_chat_support_password.get_secret_value(),
+            chat_analyst=self.coreops_chat_analyst_password.get_secret_value(),
         )
 
     def demo_passwords(self) -> dict[Role, str]:
@@ -193,8 +204,10 @@ def check_role_secrets(settings: SetupSettings) -> db_roles.RolePasswords:
             "POSTGRES_PASSWORD": settings.postgres_password.get_secret_value(),
             "COREOPS_DBT_PASSWORD": passwords.dbt,
             "COREOPS_APP_PASSWORD": passwords.app,
-            "COREOPS_CHATBOT_PASSWORD": passwords.chatbot,
             "COREOPS_MIGRATOR_PASSWORD": passwords.migrator,
+            "COREOPS_CHAT_EXEC_PASSWORD": passwords.chat_exec,
+            "COREOPS_CHAT_SUPPORT_PASSWORD": passwords.chat_support,
+            "COREOPS_CHAT_ANALYST_PASSWORD": passwords.chat_analyst,
         },
         allow=settings.allow_placeholder_secrets,
     )

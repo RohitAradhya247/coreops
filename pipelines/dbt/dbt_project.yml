@@ -43,6 +43,13 @@ models:
     marts:
       +schema: marts
       +materialized: table
+    # Phase 4: what the chatbot may query, already filtered by the window and maturity rules.
+    # Views run with their owner's rights, so the chat logins need no grant on marts. Column
+    # grants per scope are applied after each build by coreops_pipelines.dbt_run (they come from
+    # coreops_core.chat_access); dbt dropping a view drops its grants, which fails closed.
+    chat:
+      +schema: chat
+      +materialized: view
 
 seeds:
   coreops:

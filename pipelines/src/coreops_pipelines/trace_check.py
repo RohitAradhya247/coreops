@@ -4,10 +4,10 @@ Usage:
     uv run python -m coreops_pipelines.trace_check      (or: make trace-check)
 
 Reads apps/web/src/lib/trace/charts.json (the chart registry). For each chart with a `check`, it
-runs the chart's SQL on the marts as the read-only chatbot role, with the default filters (the
-core window from marts.meta_as_of, plus the check's own parameters), calls the same endpoint on
-the API as the demo analyst, and compares the numbers. Money is compared exactly; other numbers
-to 1e-9. Logs one line per chart and exits non-zero if any chart differs.
+runs the chart's SQL on the marts as the API role in read-only transactions, with the default
+filters (the core window from marts.meta_as_of, plus the check's own parameters), calls the same
+endpoint on the API as the demo analyst, and compares the numbers. Money is compared exactly;
+other numbers to 1e-9. Logs one line per chart and exits non-zero if any chart differs.
 See docs/plans/phase-3.md, section 6.
 """
 
@@ -224,7 +224,10 @@ def main() -> int:
     charts = [c for c in json.loads(REGISTRY.read_text())["charts"] if c.get("check")]
     api = ApiClient(trace.trace_api_url)
     api.login("analyst@coreops.example", trace.demo_analyst_password.get_secret_value())
-    with psycopg.connect(settings.chatbot_conninfo(), autocommit=True) as conn:
+    with psycopg.connect(settings.app_conninfo(), autocommit=True) as conn:
+        # Phase 1's read-only chatbot role is retired; the API role reads the marts in
+        # read-only transactions instead, so the chart SQL still can't change anything.
+        conn.execute("SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY")
         with conn.cursor() as cur:
             cur.execute(
                 "SELECT core_window_start::text, core_window_end::text FROM marts.meta_as_of"
