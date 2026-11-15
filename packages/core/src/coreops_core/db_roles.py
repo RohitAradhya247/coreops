@@ -127,6 +127,9 @@ def statements(database: str, names: RoleNames) -> list[sql.Composed]:
         sql.SQL("REVOKE ALL ON SCHEMA {} FROM PUBLIC").format(app_schema),
         sql.SQL("REVOKE CREATE ON SCHEMA {} FROM {}").format(app_schema, app),
         sql.SQL("GRANT USAGE ON SCHEMA {} TO {}").format(app_schema, app),
+        # pgvector for the document embeddings (Phase 4). Not a trusted extension, so the owner
+        # creates it here; the migrator then uses the type in the rag schema.
+        sql.SQL("CREATE EXTENSION IF NOT EXISTS {}").format(ident("vector")),
         # The rag schema (document chunks, Phase 4) also belongs to the migrator; the API reads it.
         sql.SQL("CREATE SCHEMA IF NOT EXISTS {}").format(ident(RAG_SCHEMA)),
         sql.SQL("ALTER SCHEMA {} OWNER TO {}").format(ident(RAG_SCHEMA), mig),

@@ -25,6 +25,9 @@ PLACEHOLDERS: dict[str, str] = {
     "DEMO_ANALYST_PASSWORD": "change-me-analyst-demo",
     "DEMO_SUPPORT_PASSWORD": "change-me-support-demo",
     "DEMO_ADMIN_PASSWORD": "change-me-admin-demo",
+    # Phase 4: refused by coreops_core.llm.usable_api_key even with ALLOW_PLACEHOLDER_SECRETS;
+    # it turns the chatbot off rather than stopping the API.
+    "ANTHROPIC_API_KEY": "change-me",
 }
 
 
