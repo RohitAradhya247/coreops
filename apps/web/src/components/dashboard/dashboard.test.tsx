@@ -157,5 +157,9 @@ describe("clipNote", () => {
     );
     expect(clipNote(scope, "2018-06-30")).toBeNull();
     expect(clipNote(null, "2018-08-19")).toBeNull();
+    // The whole range is after the cut-off: say nothing is mature, not "counted to".
+    expect(clipNote({ ...scope, effective_date_from: "2018-07-02" }, "2018-08-19")).toBe(
+      "No order in this range is mature yet: delivery and review figures count orders placed up to 1 Jul 2018 (49-day maturity).",
+    );
   });
 });

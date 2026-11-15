@@ -132,5 +132,8 @@ function describeScope(scope: Scope): string {
 export function clipNote(scope: Scope | null | undefined, requestedTo: string): string | null {
   const effective = scope?.effective_date_to;
   if (!effective || effective >= requestedTo) return null;
+  if (scope.effective_date_from && scope.effective_date_from > effective) {
+    return `No order in this range is mature yet: delivery and review figures count orders placed up to ${formatDay(effective)} (${scope.outcome_maturity_days}-day maturity).`;
+  }
   return `Counted to ${formatDay(effective)}: later orders haven't had ${scope.outcome_maturity_days} days to be delivered and reviewed.`;
 }
