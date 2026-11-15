@@ -9,9 +9,9 @@ import type { CategoryStateSales, SalesPoint } from "@/lib/api/types";
 import { formatDay, formatMonth } from "@/lib/format/dates";
 import { categoryLabel, stateLabel, type Grain } from "@/lib/filters";
 import {
-  divideMoney,
   formatBRL,
   formatCount,
+  headlineAov,
   moneyToNumber,
   sumMoney,
   toCents,
@@ -27,14 +27,13 @@ export interface SalesTotals {
 }
 
 export function totalsFromDaily(rows: SalesPoint[]): SalesTotals {
-  const gmvOrders = rows.reduce((n, r) => n + r.gmv_orders, 0);
-  const gmv = sumMoney(rows.map((r) => r.gmv_brl));
+  const { gmv, gmvOrders, aov } = headlineAov(rows);
   return {
     gmv,
     items: rows.reduce((n, r) => n + r.items, 0),
     orders: rows.reduce((n, r) => n + r.orders, 0),
     gmvOrders,
-    aov: divideMoney(gmv, gmvOrders),
+    aov,
   };
 }
 

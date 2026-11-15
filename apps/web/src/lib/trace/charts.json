@@ -11,9 +11,13 @@
       "when": "No customer state or category filter",
       "mart": "marts.fct_daily_sales",
       "columns": ["gmv_brl", "orders", "gmv_orders", "items", "date_day", "window_period"],
-      "web": "Adds the monthly rows exactly (integer cents for money). AOV = Σ gmv_brl ÷ Σ gmv_orders, rounded half away from zero to the cent: the API's own formula, applied to the whole range.",
+      "web": "Adds the monthly rows exactly (integer cents for money). Headline AOV = Σ gmv_brl ÷ Σ gmv_orders over the whole range, divided in integer cents and rounded half away from zero to the cent (headlineAov in src/lib/format/numbers.ts). That is the rule of Postgres round(numeric, 2), which the API uses for each period's aov_brl and the SQL below uses for the range. make trace-check runs the page's own function on the API rows and compares it to the cent with the SQL, for the default view and for 2017.",
       "sql": "SELECT sum(gmv_brl) AS gmv_brl, sum(orders) AS orders, sum(items) AS items, round(sum(gmv_brl) / nullif(sum(gmv_orders), 0), 2) AS aov_brl FROM marts.fct_daily_sales WHERE window_period = 'core' AND date_day BETWEEN :date_from AND :date_to",
-      "check": { "kind": "sum", "fields": ["gmv_brl", "orders", "items"] }
+      "check": {
+        "kind": "sum",
+        "fields": ["gmv_brl", "orders", "items"],
+        "aov_views": [{}, { "date_from": "2017-01-01", "date_to": "2017-12-31" }]
+      }
     },
     {
       "id": "sales-headline-filtered",

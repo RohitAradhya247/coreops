@@ -14,6 +14,7 @@ See docs/plans/phase-3.md, section 6.
 import json
 import math
 import re
+import subprocess
 import sys
 from dataclasses import dataclass
 from decimal import Decimal
@@ -34,7 +35,10 @@ from coreops_pipelines.config import PipelineSettings
 log = structlog.get_logger(__name__)
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-REGISTRY = REPO_ROOT / "apps" / "web" / "src" / "lib" / "trace" / "charts.json"
+WEB_DIR = REPO_ROOT / "apps" / "web"
+REGISTRY = WEB_DIR / "src" / "lib" / "trace" / "charts.json"
+# Runs the Sales page's own headline-AOV code (src/lib/format/numbers.ts) under Node.
+HEADLINE_AOV_SCRIPT = WEB_DIR / "scripts" / "headline-aov.mjs"
 BIND = re.compile(r"(?<![:\w]):(date_from|date_to)\b")
 
 
@@ -150,6 +154,44 @@ def compare_score_counts(
     return len(sql_rows), differences
 
 
+def web_headline_aov(rows: list[dict[str, Any]]) -> str | None:
+    """The page's AOV for these /v1/sales/daily rows, computed by the web app's own function."""
+    done = subprocess.run(
+        ["node", "--no-warnings", str(HEADLINE_AOV_SCRIPT)],
+        input=json.dumps(rows),
+        capture_output=True,
+        text=True,
+        check=True,
+        cwd=WEB_DIR,
+    )
+    aov: str | None = json.loads(done.stdout)["aov"]
+    return aov
+
+
+def compare_aov(web: str | None, sql: Any, label: str) -> list[str]:
+    """Exactly to the cent: the web's string against SQL's round(Σgmv / Σgmv_orders, 2)."""
+    sql_text = None if sql is None else str(Decimal(str(sql)).quantize(Decimal("0.01")))
+    return [] if web == sql_text else [f"aov {label}: web {web} vs sql {sql_text}"]
+
+
+def check_aov_views(
+    chart: dict[str, Any], conn: psycopg.Connection[Any], api: ApiClient, window: dict[str, str]
+) -> tuple[int, list[str]]:
+    """Headline AOV for each listed view (default first), page code vs SQL."""
+    differences: list[str] = []
+    views = chart["check"].get("aov_views", [])
+    for view in views:
+        params = {**window, **view}
+        rows = api.get(chart["endpoint"], {**chart["fixed"], **params})["data"]
+        with conn.cursor(row_factory=dict_row) as cur:
+            cur.execute(to_psycopg(chart["sql"]), params)
+            sql_aov = cur.fetchone()["aov_brl"]  # type: ignore[index]
+        label = f"{params['date_from']}..{params['date_to']}"
+        differences += compare_aov(web_headline_aov(rows), sql_aov, label)
+        log.info("trace_check_aov", view=label, sql=str(sql_aov))
+    return len(views), differences
+
+
 def check_chart(
     chart: dict[str, Any], conn: psycopg.Connection[Any], api: ApiClient, window: dict[str, str]
 ) -> Outcome:
@@ -167,6 +209,8 @@ def check_chart(
         sql_rows = cur.fetchall()
     if check["kind"] == "sum":
         compared, differences = compare_sum(api_rows, sql_rows[0], check["fields"])
+        aov_compared, aov_differences = check_aov_views(chart, conn, api, window)
+        compared, differences = compared + aov_compared, differences + aov_differences
     elif check["kind"] == "score_counts":
         compared, differences = compare_score_counts(api_rows, sql_rows)
     else:

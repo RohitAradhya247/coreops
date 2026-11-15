@@ -7,7 +7,8 @@ Every number on the dashboards comes from one of the API calls below, and each c
 Rules that apply everywhere:
 - Sales figures use the core window (`window=core`). Delivery and review figures count mature orders only; the API clips the range to `outcome_mature_through` and reports the effective range in `scope`.
 - Money is exact: decimal strings from the API, added as integer cents in the browser, never as floats.
-- Every rate and average comes from the API. The only arithmetic in the browser is listed per chart under *Computed in the web app*.
+- Every rate and average comes from the API, except the Sales headline average order value, which the browser computes over the whole range. The only arithmetic in the browser is listed per chart under *Computed in the web app*.
+- Rounding: money is divided in integer cents and rounded half away from zero to the cent, the rule of Postgres `round(numeric, 2)`. `make trace-check` compares the headline AOV to the cent with SQL for the default view and for 2017.
 
 ## Sales overview (/sales)
 
@@ -19,7 +20,7 @@ Rules that apply everywhere:
 - **Filters → parameters:** `from` → `date_from`, `to` → `date_to`
 - **Used when:** No customer state or category filter
 - **Mart:** `marts.fct_daily_sales` (columns: `gmv_brl`, `orders`, `gmv_orders`, `items`, `date_day`, `window_period`)
-- **Computed in the web app:** Adds the monthly rows exactly (integer cents for money). AOV = Σ gmv_brl ÷ Σ gmv_orders, rounded half away from zero to the cent: the API's own formula, applied to the whole range.
+- **Computed in the web app:** Adds the monthly rows exactly (integer cents for money). Headline AOV = Σ gmv_brl ÷ Σ gmv_orders over the whole range, divided in integer cents and rounded half away from zero to the cent (headlineAov in src/lib/format/numbers.ts). That is the rule of Postgres round(numeric, 2), which the API uses for each period's aov_brl and the SQL below uses for the range. make trace-check runs the page's own function on the API rows and compares it to the cent with the SQL, for the default view and for 2017.
 - **Checked by `make trace-check`:** yes
 
 ```sql

@@ -58,6 +58,10 @@ jobs:
       TEST_DATABASE_URL: postgresql+psycopg://ci:ci@localhost:5432/ci
     steps:
       - uses: actions/checkout@v7.0.1
+      # trace_check's tests run the web app's AOV code under Node (TypeScript type stripping).
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: "24.22.3"
       - uses: astral-sh/setup-uv@v10.3.3
         with:
           version: "0.13.8"

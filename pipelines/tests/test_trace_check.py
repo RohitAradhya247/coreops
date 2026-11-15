@@ -1,14 +1,19 @@
 """trace_check's comparison rules (no database or API needed)."""
 
 import json
+import shutil
+
+import pytest
 
 from coreops_pipelines.trace_check import (
     REGISTRY,
+    compare_aov,
     compare_rows,
     compare_score_counts,
     compare_sum,
     same,
     to_psycopg,
+    web_headline_aov,
 )
 
 
@@ -69,7 +74,28 @@ def test_every_checked_chart_has_what_the_check_needs() -> None:
     charts = json.loads(REGISTRY.read_text())["charts"]
     checked = [c for c in charts if c.get("check")]
     assert len(checked) == 16
+    assert [c["id"] for c in checked if c["check"].get("aov_views")] == ["sales-headline"]
     for chart in checked:
         assert chart["check"]["kind"] in {"sum", "rows", "score_counts"}
         if chart["check"]["kind"] != "score_counts":
             assert chart["check"]["fields"]
+
+
+def test_aov_is_compared_to_the_cent() -> None:
+    from decimal import Decimal
+
+    assert compare_aov("152.60", Decimal("152.6000000"), "jan") == []
+    assert compare_aov("152.60", Decimal("152.61"), "jan") == ["aov jan: web 152.60 vs sql 152.61"]
+    assert compare_aov(None, None, "empty") == []
+    assert compare_aov("1.00", None, "x") != []
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs Node 24 (CI sets it up)")
+def test_the_web_headline_aov_runs_the_pages_code() -> None:
+    # Real January and February 2017 rows; the page's own function, run under Node.
+    rows = [
+        {"gmv_brl": "120098.27", "gmv_orders": 787},
+        {"gmv_brl": "244959.35", "gmv_orders": 1718},
+    ]
+    assert web_headline_aov(rows) == "145.73"
+    assert web_headline_aov([]) is None

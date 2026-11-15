@@ -49,6 +49,22 @@ export function divideMoney(total: string, count: number): string | null {
   return fromCents(negative ? -quotient : quotient);
 }
 
+/**
+ * Headline average order value over a range: Σ gmv_brl ÷ Σ gmv_orders, in integer cents, rounded
+ * half away from zero to the cent. The same rule as Postgres round(numeric, 2), which the API
+ * uses per period. One function, shared by the Sales page and make trace-check
+ * (scripts/headline-aov.mjs), so the check tests the code the page runs.
+ */
+export function headlineAov(rows: readonly { gmv_brl: string; gmv_orders: number }[]): {
+  gmv: string;
+  gmvOrders: number;
+  aov: string | null;
+} {
+  const gmv = sumMoney(rows.map((r) => r.gmv_brl));
+  const gmvOrders = rows.reduce((n, r) => n + r.gmv_orders, 0);
+  return { gmv, gmvOrders, aov: divideMoney(gmv, gmvOrders) };
+}
+
 const GROUPED = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 
 /** "13312577.43" → "BRL 13,312,577.43". Exact: built from the cents, never a float. */
