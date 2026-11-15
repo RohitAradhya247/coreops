@@ -42,7 +42,9 @@ export function buildCsp({ nonce, dev }: CspOptions): string {
     ],
     // <style> elements need the nonce. Style ATTRIBUTES are allowed: React style props and
     // ECharts tooltips set them, and they can't run script. A deliberate, documented concession.
-    "style-src-elem": ["'self'", `'nonce-${nonce}'`],
+    // Dev only: next dev injects <style> tags for hot reload without a nonce, so dev allows
+    // inline styles (a nonce would make browsers ignore 'unsafe-inline').
+    "style-src-elem": dev ? ["'self'", "'unsafe-inline'"] : ["'self'", `'nonce-${nonce}'`],
     "style-src-attr": ["'unsafe-inline'"],
     "img-src": ["'self'", "data:", "blob:"],
     "font-src": ["'self'"],
