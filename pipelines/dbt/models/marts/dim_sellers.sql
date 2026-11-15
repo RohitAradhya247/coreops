@@ -30,6 +30,8 @@ outcomes as (
         count(*) filter (where o.delivered_to_customer_at is not null) as mature_delivered_orders,
         avg(o.is_late::int) filter (where o.is_late is not null) as late_rate,
         avg(o.delivery_days) as avg_delivery_days,
+        -- The n behind avg_review_score: mature orders that have a review score.
+        count(o.review_score) as mature_reviews,
         avg(o.review_score) as avg_review_score
     from seller_orders as so
     inner join {{ ref('fct_orders') }} as o on o.order_id = so.order_id
@@ -50,6 +52,7 @@ select
     coalesce(oc.mature_delivered_orders, 0) as mature_delivered_orders,
     round(oc.late_rate, 4) as late_rate,
     round(oc.avg_delivery_days, 2) as avg_delivery_days,
+    coalesce(oc.mature_reviews, 0) as mature_reviews,
     round(oc.avg_review_score, 2) as avg_review_score
 from sellers as s
 left join sales as sa on sa.seller_id = s.seller_id

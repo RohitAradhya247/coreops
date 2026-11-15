@@ -1,6 +1,7 @@
 # CoreOps web image. Build context is apps/web.
-#   dev  target: next dev with hot reload (used by docker-compose)
-#   prod target: standalone server (used for deployment, Phase 7)
+#   dev  target: server.mjs running next dev with hot reload (used by docker-compose)
+#   prod target: server.mjs over the standalone build (e2e stack now, deployment in Phase 7)
+# server.mjs strips client-address headers before Next sees a request (docs/plans/phase-3.md).
 
 FROM node:24.22.3-trixie-slim AS base
 RUN npm install --global pnpm@12.18.0
@@ -12,14 +13,12 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 
 FROM deps AS dev
+ENV HOSTNAME=0.0.0.0 PORT=3000
 COPY . .
 EXPOSE 3000
-CMD ["pnpm", "exec", "next", "dev", "--hostname", "0.0.0.0", "--port", "3000"]
+CMD ["node", "server.mjs"]
 
 FROM deps AS builder
-# NEXT_PUBLIC_* values are inlined at build time.
-ARG NEXT_PUBLIC_API_URL=http://localhost:8001
-ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
 COPY . .
 RUN pnpm build
 
@@ -28,6 +27,9 @@ WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOSTNAME=0.0.0.0 PORT=3000
 COPY --from=builder --chown=node:node /app/.next/standalone ./
 COPY --from=builder --chown=node:node /app/.next/static ./.next/static
+# Our server replaces the standalone build's generated server.js (same config, same env).
+COPY --from=builder --chown=node:node /app/server.mjs ./server.mjs
+COPY --from=builder --chown=node:node /app/src/server/client-address.mjs ./src/server/client-address.mjs
 USER node
 EXPOSE 3000
-CMD ["node", "server.js"]
+CMD ["node", "server.mjs"]

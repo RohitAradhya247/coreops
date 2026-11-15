@@ -58,6 +58,10 @@ jobs:
       TEST_DATABASE_URL: postgresql+psycopg://ci:ci@localhost:5432/ci
     steps:
       - uses: actions/checkout@v7.0.1
+      # trace_check's tests run the web app's AOV code under Node (TypeScript type stripping).
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: "24.22.3"
       - uses: astral-sh/setup-uv@v10.3.3
         with:
           version: "0.13.8"
@@ -176,6 +180,12 @@ jobs:
           cache: pnpm
           cache-dependency-path: apps/web/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
+      - name: Generated API types match docs/api/openapi.json
+        run: |
+          pnpm gen:api
+          git diff --exit-code src/lib/api/schema.d.ts
+      - name: Traceability doc matches the chart registry (docs/dashboards/traceability.md)
+        run: pnpm trace:docs --check
       - run: pnpm lint
       - run: pnpm format:check
       - run: pnpm typecheck
@@ -197,8 +207,11 @@ jobs:
         run: curl -fsS http://localhost:8001/health
       - name: API /health/db
         run: curl -fsS http://localhost:8001/health/db
-      - name: Web home page
-        run: curl -fsS http://localhost:3001 | grep -q "CoreOps"
+      - name: Web sign-in page loads; a dashboard without a session redirects to it
+        run: |
+          curl -fsS http://localhost:3001/login | grep -q "Sign in"
+          test "$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' http://localhost:3001/sales)" \
+            = "307 http://localhost:3001/login?next=%2Fsales"
       - name: Each demo user logs in and /v1/auth/me returns its role
         run: |
           set -a && . ./.env && set +a
@@ -225,3 +238,67 @@ jobs:
       - name: Tear down
         if: always()
         run: docker compose -f infra/docker-compose.yml --env-file .env down -v
+
+  e2e:
+    name: Web end-to-end (Playwright)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.3.3
+        with:
+          version: "0.13.8"
+          python-version: "3.12"
+          enable-cache: true
+      - uses: pnpm/action-setup@v6.1.1
+        with:
+          package_json_file: apps/web/package.json
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: "24.22.3"
+          cache: pnpm
+          cache-dependency-path: apps/web/pnpm-lock.yaml
+      - run: uv sync --all-packages --frozen
+      - name: Install web dependencies and Chromium
+        working-directory: apps/web
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps chromium
+      - name: Use example env (placeholders allowed in CI only)
+        run: |
+          cp .env.example .env
+          echo "ALLOW_PLACEHOLDER_SECRETS=true" >> .env
+      - name: Start the stack with the production web build
+        run: >-
+          docker compose -f infra/docker-compose.yml -f infra/docker-compose.e2e.yml
+          --env-file .env up -d --build --wait
+      - name: Load the synthetic fixtures and build the marts
+        run: |
+          uv run python -m coreops_pipelines.load --source pipelines/tests/fixtures/olist
+          uv run python -m coreops_pipelines.dbt_run deps
+          uv run python -m coreops_pipelines.dbt_run build
+      - name: End-to-end tests (each role, sessions, headers, CSP, accessibility)
+        working-directory: apps/web
+        run: pnpm e2e
+      - name: Every chart's SQL matches the API (make trace-check)
+        run: uv run python -m coreops_pipelines.trace_check
+      - name: Screenshots on the fixture data (artifact only)
+        if: always()
+        working-directory: apps/web
+        env:
+          SCREENSHOT_DIR: ${{ runner.temp }}/screenshots
+        run: pnpm e2e:screenshots
+      - name: Upload the Playwright report and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4.6.2
+        with:
+          name: playwright
+          path: |
+            apps/web/playwright-report
+            ${{ runner.temp }}/screenshots
+          retention-days: 14
+      - name: Logs on failure
+        if: failure()
+        run: docker compose -f infra/docker-compose.yml -f infra/docker-compose.e2e.yml --env-file .env logs
+      - name: Tear down
+        if: always()
+        run: docker compose -f infra/docker-compose.yml -f infra/docker-compose.e2e.yml --env-file .env down -v

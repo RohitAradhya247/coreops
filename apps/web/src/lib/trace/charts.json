@@ -1,0 +1,442 @@
+{
+  "$comment": "Chart registry: one entry per chart (docs/plans/phase-3.md, section 6). Charts read their endpoint and fixed parameters from here; pnpm trace:docs renders docs/dashboards/traceability.md from it; make trace-check runs each SQL on the marts and compares it with the API. SQL binds :date_from and :date_to (the core window by default); outcome charts clip to marts.meta_as_of.outcome_mature_through exactly as the API does.",
+  "charts": [
+    {
+      "id": "sales-headline",
+      "page": "sales",
+      "title": "Headline figures: GMV, orders, average order value, items",
+      "endpoint": "/v1/sales/daily",
+      "fixed": { "window": "core", "grain": "month" },
+      "filters": { "from": "date_from", "to": "date_to" },
+      "when": "No customer state or category filter",
+      "mart": "marts.fct_daily_sales",
+      "columns": ["gmv_brl", "orders", "gmv_orders", "items", "date_day", "window_period"],
+      "web": "Adds the monthly rows exactly (integer cents for money). Headline AOV = Σ gmv_brl ÷ Σ gmv_orders over the whole range, divided in integer cents and rounded half away from zero to the cent (headlineAov in src/lib/format/numbers.ts). That is the rule of Postgres round(numeric, 2), which the API uses for each period's aov_brl and the SQL below uses for the range. make trace-check runs the page's own function on the API rows and compares it to the cent with the SQL, for the default view and for 2017.",
+      "sql": "SELECT sum(gmv_brl) AS gmv_brl, sum(orders) AS orders, sum(items) AS items, round(sum(gmv_brl) / nullif(sum(gmv_orders), 0), 2) AS aov_brl FROM marts.fct_daily_sales WHERE window_period = 'core' AND date_day BETWEEN :date_from AND :date_to",
+      "check": {
+        "kind": "sum",
+        "fields": ["gmv_brl", "orders", "items"],
+        "aov_views": [{}, { "date_from": "2017-01-01", "date_to": "2017-12-31" }]
+      }
+    },
+    {
+      "id": "sales-headline-filtered",
+      "page": "sales",
+      "title": "Headline figures with a customer state or category filter: GMV, items",
+      "endpoint": "/v1/sales/by-category-state",
+      "fixed": { "window": "core", "group_by": "month" },
+      "filters": {
+        "from": "date_from",
+        "to": "date_to",
+        "state": "customer_state",
+        "category": "category"
+      },
+      "when": "A customer state or category filter is set. The mart has no order count, so orders and AOV are not shown.",
+      "mart": "marts.fct_daily_sales_by_category_state",
+      "columns": ["gmv_brl", "items", "date_day", "category_en", "customer_state", "window_period"],
+      "web": "Adds the monthly rows exactly (integer cents for money).",
+      "sql": "SELECT sum(gmv_brl) AS gmv_brl, sum(items) AS items FROM marts.fct_daily_sales_by_category_state WHERE window_period = 'core' AND date_day BETWEEN :date_from AND :date_to [AND customer_state = :state] [AND category_en = :category]",
+      "check": null
+    },
+    {
+      "id": "sales-gmv-trend",
+      "page": "sales",
+      "title": "GMV over time",
+      "endpoint": "/v1/sales/daily",
+      "fixed": { "window": "core" },
+      "filters": { "from": "date_from", "to": "date_to", "grain": "grain" },
+      "when": "No customer state or category filter",
+      "mart": "marts.fct_daily_sales",
+      "columns": ["date_day", "week_start", "month_start", "gmv_brl", "orders", "gmv_orders"],
+      "web": "None: one point per row. A period the date range cuts (e.g. Aug 2018, which ends on 19 Aug) is drawn hollow and named.",
+      "sql": "SELECT month_start AS period_start, sum(gmv_brl) AS gmv_brl, sum(orders) AS orders FROM marts.fct_daily_sales WHERE window_period = 'core' AND date_day BETWEEN :date_from AND :date_to GROUP BY month_start ORDER BY month_start",
+      "check": {
+        "kind": "rows",
+        "query": { "grain": "month" },
+        "key": "period_start",
+        "fields": ["gmv_brl", "orders"]
+      }
+    },
+    {
+      "id": "sales-gmv-trend-filtered",
+      "page": "sales",
+      "title": "GMV by month with a customer state or category filter",
+      "endpoint": "/v1/sales/by-category-state",
+      "fixed": { "window": "core", "group_by": "month" },
+      "filters": {
+        "from": "date_from",
+        "to": "date_to",
+        "state": "customer_state",
+        "category": "category"
+      },
+      "when": "A customer state or category filter is set (always monthly: the mart has no week or day grouping).",
+      "mart": "marts.fct_daily_sales_by_category_state",
+      "columns": ["date_day", "gmv_brl", "category_en", "customer_state"],
+      "web": "None: one point per row. A period the date range cuts (e.g. Aug 2018, which ends on 19 Aug) is drawn hollow and named.",
+      "sql": "SELECT date_trunc('month', date_day)::date AS month_start, sum(gmv_brl) AS gmv_brl FROM marts.fct_daily_sales_by_category_state WHERE window_period = 'core' AND date_day BETWEEN :date_from AND :date_to [AND customer_state = :state] [AND category_en = :category] GROUP BY 1 ORDER BY 1",
+      "check": null
+    },
+    {
+      "id": "sales-by-category",
+      "page": "sales",
+      "title": "GMV by category",
+      "endpoint": "/v1/sales/by-category-state",
+      "fixed": { "window": "core", "group_by": "category" },
+      "filters": {
+        "from": "date_from",
+        "to": "date_to",
+        "state": "customer_state",
+        "category": "category"
+      },
+      "when": null,
+      "mart": "marts.fct_daily_sales_by_category_state",
+      "columns": ["category_en", "gmv_brl", "items"],
+      "web": "Shows the 15 largest categories; the rest are added exactly into one 'All other categories' bar.",
+      "sql": "SELECT category_en, sum(items) AS items, sum(gmv_brl) AS gmv_brl FROM marts.fct_daily_sales_by_category_state WHERE window_period = 'core' AND date_day BETWEEN :date_from AND :date_to GROUP BY category_en ORDER BY gmv_brl DESC, category_en",
+      "check": {
+        "kind": "rows",
+        "query": {},
+        "key": "category_en",
+        "fields": ["gmv_brl", "items"]
+      }
+    },
+    {
+      "id": "sales-by-state",
+      "page": "sales",
+      "title": "GMV by customer state",
+      "endpoint": "/v1/sales/by-category-state",
+      "fixed": { "window": "core", "group_by": "customer_state" },
+      "filters": {
+        "from": "date_from",
+        "to": "date_to",
+        "state": "customer_state",
+        "category": "category"
+      },
+      "when": null,
+      "mart": "marts.fct_daily_sales_by_category_state",
+      "columns": ["customer_state", "gmv_brl", "items"],
+      "web": "None: one bar per row.",
+      "sql": "SELECT customer_state, sum(items) AS items, sum(gmv_brl) AS gmv_brl FROM marts.fct_daily_sales_by_category_state WHERE window_period = 'core' AND date_day BETWEEN :date_from AND :date_to GROUP BY customer_state ORDER BY gmv_brl DESC, customer_state",
+      "check": {
+        "kind": "rows",
+        "query": {},
+        "key": "customer_state",
+        "fields": ["gmv_brl", "items"]
+      }
+    },
+    {
+      "id": "sales-category-month",
+      "page": "sales",
+      "title": "GMV by category and month (10 largest categories)",
+      "endpoint": "/v1/sales/by-category-state",
+      "fixed": { "window": "core", "group_by": "category_month" },
+      "filters": {
+        "from": "date_from",
+        "to": "date_to",
+        "state": "customer_state",
+        "category": "category"
+      },
+      "when": null,
+      "mart": "marts.fct_daily_sales_by_category_state",
+      "columns": ["category_en", "date_day", "gmv_brl"],
+      "web": "Requests one calendar year per call (unfiltered, the whole window is 1,245 rows, over the 1,000-row cap) and joins the years; month rows never overlap across years. Keeps the 10 categories with the most GMV over the range (sums exact).",
+      "sql": "SELECT category_en, date_trunc('month', date_day)::date AS month_start, sum(gmv_brl) AS gmv_brl FROM marts.fct_daily_sales_by_category_state WHERE window_period = 'core' AND date_day BETWEEN :date_from AND :date_to GROUP BY 1, 2 ORDER BY 1, 2",
+      "check": {
+        "kind": "rows",
+        "query": { "date_from": "2018-01-01" },
+        "key": ["category_en", "month_start"],
+        "fields": ["gmv_brl"]
+      }
+    },
+    {
+      "id": "delivery-headline",
+      "page": "delivery",
+      "title": "Headline figures: late rate, delivery days, days against the estimate",
+      "endpoint": "/v1/deliveries/summary",
+      "fixed": { "group_by": "none" },
+      "filters": {
+        "from": "date_from",
+        "to": "date_to",
+        "state": "customer_state",
+        "seller_state": "seller_state"
+      },
+      "when": null,
+      "mart": "marts.fct_deliveries",
+      "columns": [
+        "is_outcome_mature",
+        "purchase_date",
+        "delivered_to_customer_at",
+        "is_late",
+        "delivery_days",
+        "days_vs_estimate"
+      ],
+      "web": "None. n for the late rate and the day figures is delivered_orders.",
+      "sql": "SELECT count(*) AS orders, count(delivered_to_customer_at) AS delivered_orders, count(*) FILTER (WHERE is_late) AS late_orders, avg(is_late::int) AS late_rate, avg(delivery_days) AS avg_delivery_days, percentile_cont(0.5) WITHIN GROUP (ORDER BY delivery_days) AS p50_delivery_days, percentile_cont(0.9) WITHIN GROUP (ORDER BY delivery_days) AS p90_delivery_days, avg(days_vs_estimate) AS avg_days_vs_estimate FROM marts.fct_deliveries WHERE is_outcome_mature AND purchase_date BETWEEN greatest(:date_from, (SELECT core_window_start FROM marts.meta_as_of)) AND least(:date_to, (SELECT outcome_mature_through FROM marts.meta_as_of))",
+      "check": {
+        "kind": "rows",
+        "query": {},
+        "key": null,
+        "fields": [
+          "orders",
+          "delivered_orders",
+          "late_orders",
+          "late_rate",
+          "avg_delivery_days",
+          "p50_delivery_days",
+          "p90_delivery_days",
+          "avg_days_vs_estimate"
+        ]
+      }
+    },
+    {
+      "id": "delivery-late-by-month",
+      "page": "delivery",
+      "title": "Late rate by month of purchase",
+      "endpoint": "/v1/deliveries/summary",
+      "fixed": { "group_by": "month" },
+      "filters": {
+        "from": "date_from",
+        "to": "date_to",
+        "state": "customer_state",
+        "seller_state": "seller_state"
+      },
+      "when": null,
+      "mart": "marts.fct_deliveries",
+      "columns": ["purchase_date", "is_late", "delivered_to_customer_at", "is_outcome_mature"],
+      "web": "None. Months with fewer than 30 delivered orders are marked as small samples; a month the counted range only partly covers (e.g. Jul 2018, counted to 1 Jul) is drawn hollow and named.",
+      "sql": "SELECT date_trunc('month', purchase_date)::date AS \"group\", count(delivered_to_customer_at) AS delivered_orders, avg(is_late::int) AS late_rate FROM marts.fct_deliveries WHERE is_outcome_mature AND purchase_date BETWEEN greatest(:date_from, (SELECT core_window_start FROM marts.meta_as_of)) AND least(:date_to, (SELECT outcome_mature_through FROM marts.meta_as_of)) GROUP BY 1 ORDER BY 1",
+      "check": {
+        "kind": "rows",
+        "query": { "group_by": "month" },
+        "key": "group",
+        "fields": ["delivered_orders", "late_rate"]
+      }
+    },
+    {
+      "id": "delivery-by-customer-state",
+      "page": "delivery",
+      "title": "Late rate by customer state",
+      "endpoint": "/v1/deliveries/summary",
+      "fixed": { "group_by": "customer_state" },
+      "filters": {
+        "from": "date_from",
+        "to": "date_to",
+        "state": "customer_state",
+        "seller_state": "seller_state"
+      },
+      "when": null,
+      "mart": "marts.fct_deliveries",
+      "columns": ["customer_state", "is_late", "delivery_days", "delivered_to_customer_at"],
+      "web": "Sorts by late rate, highest first, with states under 30 delivered orders after the rest (still sorted, hatched) and states with no value last. Writes the rate and n beside each bar.",
+      "sql": "SELECT customer_state AS \"group\", count(delivered_to_customer_at) AS delivered_orders, avg(is_late::int) AS late_rate, avg(delivery_days) AS avg_delivery_days FROM marts.fct_deliveries WHERE is_outcome_mature AND purchase_date BETWEEN greatest(:date_from, (SELECT core_window_start FROM marts.meta_as_of)) AND least(:date_to, (SELECT outcome_mature_through FROM marts.meta_as_of)) GROUP BY 1 ORDER BY 1",
+      "check": {
+        "kind": "rows",
+        "query": { "group_by": "customer_state" },
+        "key": "group",
+        "fields": ["delivered_orders", "late_rate", "avg_delivery_days"]
+      }
+    },
+    {
+      "id": "delivery-by-seller-state",
+      "page": "delivery",
+      "title": "Late rate by seller state",
+      "endpoint": "/v1/deliveries/summary",
+      "fixed": { "group_by": "seller_state" },
+      "filters": {
+        "from": "date_from",
+        "to": "date_to",
+        "state": "customer_state",
+        "seller_state": "seller_state"
+      },
+      "when": null,
+      "mart": "marts.fct_deliveries",
+      "columns": ["seller_state", "is_late", "delivery_days", "delivered_to_customer_at"],
+      "web": "Sorts by late rate, highest first, with states under 30 delivered orders after the rest (still sorted, hatched) and states with no value last. Writes the rate and n beside each bar.",
+      "sql": "SELECT seller_state AS \"group\", count(delivered_to_customer_at) AS delivered_orders, avg(is_late::int) AS late_rate FROM marts.fct_deliveries WHERE is_outcome_mature AND purchase_date BETWEEN greatest(:date_from, (SELECT core_window_start FROM marts.meta_as_of)) AND least(:date_to, (SELECT outcome_mature_through FROM marts.meta_as_of)) GROUP BY 1 ORDER BY 1",
+      "check": {
+        "kind": "rows",
+        "query": { "group_by": "seller_state" },
+        "key": "group",
+        "fields": ["delivered_orders", "late_rate"]
+      }
+    },
+    {
+      "id": "delivery-routes",
+      "page": "delivery",
+      "title": "Routes with the highest late rate (seller state to customer state)",
+      "endpoint": "/v1/deliveries/summary",
+      "fixed": { "group_by": "route" },
+      "filters": {
+        "from": "date_from",
+        "to": "date_to",
+        "state": "customer_state",
+        "seller_state": "seller_state"
+      },
+      "when": null,
+      "mart": "marts.fct_deliveries",
+      "columns": ["route", "is_late", "delivery_days", "delivered_to_customer_at"],
+      "web": "Keeps routes with at least 30 delivered orders and shows the 15 with the highest late rate.",
+      "sql": "SELECT route AS \"group\", count(delivered_to_customer_at) AS delivered_orders, avg(is_late::int) AS late_rate, avg(delivery_days) AS avg_delivery_days FROM marts.fct_deliveries WHERE is_outcome_mature AND purchase_date BETWEEN greatest(:date_from, (SELECT core_window_start FROM marts.meta_as_of)) AND least(:date_to, (SELECT outcome_mature_through FROM marts.meta_as_of)) GROUP BY 1 HAVING count(delivered_to_customer_at) >= 30 ORDER BY late_rate DESC, 1 LIMIT 15",
+      "check": {
+        "kind": "rows",
+        "query": { "group_by": "route" },
+        "key": "group",
+        "fields": ["delivered_orders", "late_rate", "avg_delivery_days"],
+        "subset": true
+      }
+    },
+    {
+      "id": "satisfaction-headline",
+      "page": "satisfaction",
+      "title": "Headline figures: average score, share of 1–2 and 5 stars, answer lag",
+      "endpoint": "/v1/reviews/summary",
+      "fixed": { "group_by": "none" },
+      "filters": { "from": "date_from", "to": "date_to", "state": "customer_state" },
+      "when": null,
+      "mart": "marts.fct_reviews (customer state from marts.fct_orders)",
+      "columns": ["review_score", "answer_lag_days", "purchase_date", "is_outcome_mature"],
+      "web": "None. n is the number of reviews.",
+      "sql": "SELECT count(*) AS reviews, avg(r.review_score) AS avg_score, avg((r.review_score <= 2)::int) AS share_score_1_2, avg((r.review_score = 5)::int) AS share_score_5, avg(r.answer_lag_days) AS avg_answer_lag_days FROM marts.fct_reviews r JOIN marts.fct_orders o USING (order_id) WHERE r.is_outcome_mature AND r.purchase_date BETWEEN greatest(:date_from, (SELECT core_window_start FROM marts.meta_as_of)) AND least(:date_to, (SELECT outcome_mature_through FROM marts.meta_as_of))",
+      "check": {
+        "kind": "rows",
+        "query": {},
+        "key": null,
+        "fields": [
+          "reviews",
+          "avg_score",
+          "share_score_1_2",
+          "share_score_5",
+          "avg_answer_lag_days"
+        ]
+      }
+    },
+    {
+      "id": "satisfaction-score-distribution",
+      "page": "satisfaction",
+      "title": "Reviews by score",
+      "endpoint": "/v1/reviews/summary",
+      "fixed": { "group_by": "none" },
+      "filters": { "from": "date_from", "to": "date_to", "state": "customer_state" },
+      "when": "Same request as the headline figures.",
+      "mart": "marts.fct_reviews",
+      "columns": ["review_score"],
+      "web": "Share of each score = its count ÷ reviews.",
+      "sql": "SELECT r.review_score, count(*) AS reviews FROM marts.fct_reviews r JOIN marts.fct_orders o USING (order_id) WHERE r.is_outcome_mature AND r.purchase_date BETWEEN greatest(:date_from, (SELECT core_window_start FROM marts.meta_as_of)) AND least(:date_to, (SELECT outcome_mature_through FROM marts.meta_as_of)) GROUP BY 1 ORDER BY 1",
+      "check": { "kind": "score_counts" }
+    },
+    {
+      "id": "satisfaction-by-month",
+      "page": "satisfaction",
+      "title": "Average review score by month of purchase",
+      "endpoint": "/v1/reviews/summary",
+      "fixed": { "group_by": "month" },
+      "filters": { "from": "date_from", "to": "date_to", "state": "customer_state" },
+      "when": null,
+      "mart": "marts.fct_reviews",
+      "columns": ["review_score", "purchase_date"],
+      "web": "None. Months with fewer than 30 reviews are marked as small samples; a month the counted range only partly covers (e.g. Jul 2018, counted to 1 Jul) is drawn hollow and named.",
+      "sql": "SELECT date_trunc('month', r.purchase_date)::date AS \"group\", count(*) AS reviews, avg(r.review_score) AS avg_score FROM marts.fct_reviews r JOIN marts.fct_orders o USING (order_id) WHERE r.is_outcome_mature AND r.purchase_date BETWEEN greatest(:date_from, (SELECT core_window_start FROM marts.meta_as_of)) AND least(:date_to, (SELECT outcome_mature_through FROM marts.meta_as_of)) GROUP BY 1 ORDER BY 1",
+      "check": {
+        "kind": "rows",
+        "query": { "group_by": "month" },
+        "key": "group",
+        "fields": ["reviews", "avg_score"]
+      }
+    },
+    {
+      "id": "satisfaction-by-state",
+      "page": "satisfaction",
+      "title": "Average review score by customer state",
+      "endpoint": "/v1/reviews/summary",
+      "fixed": { "group_by": "customer_state" },
+      "filters": { "from": "date_from", "to": "date_to", "state": "customer_state" },
+      "when": null,
+      "mart": "marts.fct_reviews joined to marts.fct_orders",
+      "columns": ["review_score", "customer_state"],
+      "web": "Sorts by average score, lowest first, with states under 30 reviews after the rest (still sorted, hatched). Writes the score and n beside each bar.",
+      "sql": "SELECT o.customer_state AS \"group\", count(*) AS reviews, avg(r.review_score) AS avg_score, avg((r.review_score <= 2)::int) AS share_score_1_2 FROM marts.fct_reviews r JOIN marts.fct_orders o USING (order_id) WHERE r.is_outcome_mature AND r.purchase_date BETWEEN greatest(:date_from, (SELECT core_window_start FROM marts.meta_as_of)) AND least(:date_to, (SELECT outcome_mature_through FROM marts.meta_as_of)) GROUP BY 1 ORDER BY 1",
+      "check": {
+        "kind": "rows",
+        "query": { "group_by": "customer_state" },
+        "key": "group",
+        "fields": ["reviews", "avg_score", "share_score_1_2"]
+      }
+    },
+    {
+      "id": "sellers-table",
+      "page": "sellers",
+      "title": "Sellers",
+      "endpoint": "/v1/sellers",
+      "fixed": { "limit": 50 },
+      "filters": {
+        "seller_state": "state",
+        "min_orders": "min_mature_delivered_orders",
+        "sort": "sort",
+        "page": "offset = (page − 1) × 50"
+      },
+      "when": null,
+      "mart": "marts.dim_sellers",
+      "columns": [
+        "seller_id",
+        "seller_city",
+        "seller_state",
+        "core_orders",
+        "gmv_brl",
+        "mature_delivered_orders",
+        "late_rate",
+        "avg_delivery_days",
+        "mature_reviews",
+        "avg_review_score"
+      ],
+      "web": "None. Seller metrics cover the whole core window (GMV, orders) and mature orders (late rate, review score); the date filter doesn't apply.",
+      "sql": "SELECT * FROM marts.dim_sellers WHERE mature_delivered_orders >= 30 ORDER BY gmv_brl DESC NULLS LAST, seller_id LIMIT 50 OFFSET 0",
+      "check": {
+        "kind": "rows",
+        "query": { "min_mature_delivered_orders": 30, "limit": 50 },
+        "key": "seller_id",
+        "fields": [
+          "gmv_brl",
+          "core_orders",
+          "mature_delivered_orders",
+          "late_rate",
+          "mature_reviews",
+          "avg_review_score"
+        ],
+        "paged": true
+      }
+    },
+    {
+      "id": "sellers-scatter",
+      "page": "sellers",
+      "title": "Late rate against review score, 500 largest sellers by GMV",
+      "endpoint": "/v1/sellers",
+      "fixed": { "limit": 500, "sort": "-gmv_brl" },
+      "filters": { "seller_state": "state", "min_orders": "min_mature_delivered_orders" },
+      "when": null,
+      "mart": "marts.dim_sellers",
+      "columns": [
+        "seller_id",
+        "gmv_brl",
+        "late_rate",
+        "avg_review_score",
+        "mature_delivered_orders",
+        "mature_reviews"
+      ],
+      "web": "None: one dot per seller; dot area follows GMV.",
+      "sql": "SELECT seller_id, gmv_brl, late_rate, avg_review_score, mature_delivered_orders, mature_reviews FROM marts.dim_sellers WHERE mature_delivered_orders >= 30 ORDER BY gmv_brl DESC NULLS LAST, seller_id LIMIT 500",
+      "check": {
+        "kind": "rows",
+        "query": { "min_mature_delivered_orders": 30, "limit": 500, "sort": "-gmv_brl" },
+        "key": "seller_id",
+        "fields": [
+          "gmv_brl",
+          "late_rate",
+          "avg_review_score",
+          "mature_delivered_orders",
+          "mature_reviews"
+        ],
+        "paged": true
+      }
+    }
+  ]
+}

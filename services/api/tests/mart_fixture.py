@@ -333,12 +333,14 @@ def dimension_rows(orders: list[dict[str, Any]]) -> dict[str, list[dict[str, Any
          "seller_state": "SP", "first_sale_date": date(2016, 10, 10),
          "last_sale_date": date(2018, 9, 3), "core_orders": 4, "core_items": 4,
          "gmv_brl": Decimal("380.00"), "mature_delivered_orders": 2, "late_rate": Decimal("0"),
-         "avg_delivery_days": Decimal("12.50"), "avg_review_score": Decimal("4.50")},
+         "avg_delivery_days": Decimal("12.50"), "mature_reviews": 2,
+         "avg_review_score": Decimal("4.50")},
         {"seller_id": RJ_SELLER, "seller_zip_prefix": "20000", "seller_city": "rio de janeiro",
          "seller_state": "RJ", "first_sale_date": date(2017, 5, 5),
          "last_sale_date": date(2018, 7, 1), "core_orders": 2, "core_items": 2,
          "gmv_brl": Decimal("90.00"), "mature_delivered_orders": 1, "late_rate": Decimal("1"),
-         "avg_delivery_days": Decimal("20.00"), "avg_review_score": Decimal("1.00")},
+         "avg_delivery_days": Decimal("20.00"), "mature_reviews": 1,
+         "avg_review_score": Decimal("1.00")},
     ]  # fmt: skip
     product_size = {
         "product_name_length": 40,

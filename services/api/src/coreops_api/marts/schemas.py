@@ -127,6 +127,9 @@ class SellerRecord(BaseModel):
     mature_delivered_orders: int = Field(description=MATURE_ONLY + " The n behind the rates.")
     late_rate: float | None = Field(description=MATURE_ONLY)
     avg_delivery_days: float | None = Field(description=MATURE_ONLY)
+    mature_reviews: int = Field(
+        description=MATURE_ONLY + " Mature orders with a review score: the n behind the score."
+    )
     avg_review_score: float | None = Field(description=MATURE_ONLY)
 
 

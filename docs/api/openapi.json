@@ -2402,6 +2402,11 @@
             "title": "Mature Delivered Orders",
             "type": "integer"
           },
+          "mature_reviews": {
+            "description": "Mature orders only (is_outcome_mature), as the mart computes it. Mature orders with a review score: the n behind the score.",
+            "title": "Mature Reviews",
+            "type": "integer"
+          },
           "seller_city": {
             "anyOf": [
               {
@@ -2453,6 +2458,7 @@
           "mature_delivered_orders",
           "late_rate",
           "avg_delivery_days",
+          "mature_reviews",
           "avg_review_score"
         ],
         "title": "SellerRecord",

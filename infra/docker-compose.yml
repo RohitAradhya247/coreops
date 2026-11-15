@@ -71,7 +71,9 @@ services:
       LOGIN_MAX_FAILURES_PER_IP: ${LOGIN_MAX_FAILURES_PER_IP:-20}
       LOGIN_WINDOW_MINUTES: ${LOGIN_WINDOW_MINUTES:-15}
       API_DOCS_ENABLED: ${API_DOCS_ENABLED:-true}
-      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      # The web server forwards each browser's address in X-Forwarded-For (one address, set by
+      # apps/web/server.mjs); the API trusts that header only from the web container's address.
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-172.31.250.10}
       ALLOW_PLACEHOLDER_SECRETS: ${ALLOW_PLACEHOLDER_SECRETS:-false}
     # Dev: reload on source changes (the source is mounted below).
     command:
@@ -101,9 +103,16 @@ services:
       context: ../apps/web
       target: dev
     environment:
-      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8001}
+      # The browser never calls the API; the web server does, inside the compose network.
+      API_INTERNAL_URL: http://api:8000
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
+      WEB_TRUSTED_PROXIES: ${WEB_TRUSTED_PROXIES:-}
     ports:
       - "${WEB_HOST_PORT:-3001}:3000"
+    networks:
+      default:
+        # Fixed, so the API can trust X-Forwarded-For from this address and no other.
+        ipv4_address: 172.31.250.10
     volumes:
       - ../apps/web:/app
       # Keep the container's own node_modules and build cache, not the host's.
@@ -122,6 +131,12 @@ services:
     depends_on:
       api:
         condition: service_healthy
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.31.250.0/24
 
 volumes:
   pgdata:

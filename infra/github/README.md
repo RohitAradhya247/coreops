@@ -7,7 +7,7 @@ endpoint.
 
 | Setting | Value | What it does |
 |---|---|---|
-| `required_status_checks.checks` | the CI jobs in `.github/workflows/ci.yml` | A PR can't merge until every listed check passes. Names must match the job `name:` exactly. |
+| `required_status_checks.checks` | the six CI jobs in `.github/workflows/ci.yml` (Phase 3 added `Web end-to-end (Playwright)`) | A PR can't merge until every listed check passes. Names must match the job `name:` exactly. |
 | `app_id: 15368` | GitHub Actions | Only a check reported by GitHub Actions counts, not a status posted by anything else. |
 | `required_status_checks.strict` | `true` | The branch must be up to date with `main` before merging, so checks ran against what will actually land. |
 | `enforce_admins` | `true` | The rules apply to the repo owner too. No direct pushes to `main` that skip CI. |

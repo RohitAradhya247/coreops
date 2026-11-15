@@ -2,7 +2,7 @@
 
 An AI operations platform for one fictional mid-size e-commerce company, built on real public data (the Olist Brazilian e-commerce dataset). One place for the company's data, dashboards, a chatbot and AI agents that handle day-to-day work.
 
-> **Status: Phase 2 (API and auth).** The data warehouse (Phase 1) and an authenticated read API over it (Phase 2) work. There is no dashboard, chatbot or agent yet. See [docs/architecture.md](docs/architecture.md) for what is planned and what is working, and [docs/phase-reports/](docs/phase-reports/) for each phase's evidence.
+> **Status: Phase 3 (dashboards).** The data warehouse (Phase 1), an authenticated read API over it (Phase 2) and four dashboards on top of the API (Phase 3) work. There is no chatbot or agent yet. See [docs/architecture.md](docs/architecture.md) for what is planned and what is working, and [docs/phase-reports/](docs/phase-reports/) for each phase's evidence.
 
 ## Quickstart
 
@@ -15,7 +15,7 @@ make up                   # Postgres, one-shot setup (roles, migrations, demo us
 
 | Service | URL |
 |---|---|
-| Web | http://localhost:3001 |
+| Web (sign in with a demo user) | http://localhost:3001 |
 | API health | http://localhost:8001/health |
 | API docs (Swagger, "Authorize" logs in) | http://localhost:8001/docs |
 | Postgres | localhost:5433 |
@@ -54,6 +54,19 @@ curl -s localhost:8001/v1/deliveries/summary -H "Authorization: Bearer $TOKEN" |
 
 Tokens last 30 minutes and there is no refresh token. What each role can read, and how the window and maturity rules apply to each endpoint, is in [docs/plans/phase-2.md](docs/plans/phase-2.md). The OpenAPI spec is committed at [docs/api/openapi.json](docs/api/openapi.json) (`make openapi` regenerates it). `make contract-test` checks the API against your built marts.
 
+### Use the dashboards (Phase 3)
+
+Open http://localhost:3001 and sign in as one of the demo users. Each role sees only its pages: exec, analyst and admin see Sales overview, Delivery performance, Customer satisfaction and Seller performance; support sees Delivery and Satisfaction. Filters live in the URL, so a view can be bookmarked or shared. Every chart has a **Source** panel with the request it made, the mart and the equivalent SQL; all of them are listed in [docs/dashboards/traceability.md](docs/dashboards/traceability.md). Screenshots are in [docs/phase-reports/phase-3/](docs/phase-reports/phase-3/).
+
+The browser never sees the API token: the Next.js server keeps it in an httpOnly cookie and calls the API itself. Sessions end after 30 minutes, and signing in again returns you to the same view.
+
+```bash
+cd apps/web && pnpm e2e                               # end-to-end tests against the running stack
+make trace-check                                      # every chart's SQL against the API (real marts)
+docker compose -f infra/docker-compose.yml -f infra/docker-compose.e2e.yml --env-file .env up -d --build --wait
+                                                      # the web app as the production build
+```
+
 ## Repo layout
 
 ```
@@ -74,7 +87,7 @@ Next.js + TypeScript + Tailwind + shadcn/ui, FastAPI on Python 3.12, PostgreSQL 
 
 ## Sections to come
 
-- Architecture and screenshots (Phases 3, 7)
+- Architecture overview and screenshots in the README (Phase 7)
 - Eval results (Phases 4, 5)
 - Deployment (Phase 7)
 - Known limitations (Phase 7)
