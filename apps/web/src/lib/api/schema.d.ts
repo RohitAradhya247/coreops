@@ -1266,6 +1266,11 @@ export interface components {
        * @description Mature orders only (is_outcome_mature), as the mart computes it. The n behind the rates.
        */
       mature_delivered_orders: number;
+      /**
+       * Mature Reviews
+       * @description Mature orders only (is_outcome_mature), as the mart computes it. Mature orders with a review score: the n behind the score.
+       */
+      mature_reviews: number;
       /** Seller City */
       seller_city: string | null;
       /** Seller Id */
