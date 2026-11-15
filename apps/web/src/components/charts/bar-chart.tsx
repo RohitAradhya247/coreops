@@ -5,7 +5,9 @@ import { useMemo } from "react";
 import { CHART_COLORS } from "@/lib/theme/tokens";
 
 import { EChart, escapeHtml } from "./echart";
-import { axisLabel, type Datum, type ValueKind } from "./value-format";
+import { formatCount } from "@/lib/format/numbers";
+
+import { axisLabel, barLabel, tooltipLines, type Datum, type ValueKind } from "./value-format";
 
 interface BarChartProps {
   data: Datum[];
@@ -37,7 +39,13 @@ export function HorizontalBarChart({
     const color = tone === "negative" ? CHART_COLORS.negative : CHART_COLORS.series;
     const rows = [...data].reverse(); // ECharts draws category axes bottom-up
     return {
-      grid: { left: 8, right: 24, top: reference ? 28 : 8, bottom: 24, containLabel: true },
+      grid: {
+        left: 8,
+        right: data.some((d) => d.nCount !== undefined) ? 150 : 110,
+        top: reference ? 28 : 8,
+        bottom: 24,
+        containLabel: true,
+      },
       xAxis: {
         type: "value",
         splitNumber: 4,
@@ -58,17 +66,22 @@ export function HorizontalBarChart({
       tooltip: {
         trigger: "item",
         formatter: (p: { dataIndex: number }) => {
-          const d = rows[p.dataIndex];
-          const parts = [`<strong>${escapeHtml(d.label)}</strong>`, escapeHtml(d.display)];
-          if (d.nText) parts.push(escapeHtml(d.nText));
-          if (d.small) parts.push("Small sample (fewer than 30)");
-          return parts.join("<br/>");
+          const [title, ...rest] = tooltipLines(rows[p.dataIndex]);
+          return [`<strong>${escapeHtml(title)}</strong>`, ...rest.map(escapeHtml)].join("<br/>");
         },
       },
       series: [
         {
           type: "bar",
           barMaxWidth: 18,
+          // Value and n beside every bar, so a 0% bar on a small sample still reads as one.
+          label: {
+            show: true,
+            position: "right",
+            color: CHART_COLORS.textSecondary,
+            fontSize: 11,
+            formatter: (p: { dataIndex: number }) => barLabel(rows[p.dataIndex], formatCount),
+          },
           data: rows.map((d) => ({
             value: d.value,
             itemStyle: {

@@ -50,7 +50,7 @@ SELECT sum(gmv_brl) AS gmv_brl, sum(items) AS items FROM marts.fct_daily_sales_b
 - **Filters → parameters:** `from` → `date_from`, `to` → `date_to`, `grain` → `grain`
 - **Used when:** No customer state or category filter
 - **Mart:** `marts.fct_daily_sales` (columns: `date_day`, `week_start`, `month_start`, `gmv_brl`, `orders`, `gmv_orders`)
-- **Computed in the web app:** None: one point per row.
+- **Computed in the web app:** None: one point per row. A period the date range cuts (e.g. Aug 2018, which ends on 19 Aug) is drawn hollow and named.
 - **Checked by `make trace-check`:** yes
 
 ```sql
@@ -65,7 +65,7 @@ SELECT month_start AS period_start, sum(gmv_brl) AS gmv_brl, sum(orders) AS orde
 - **Filters → parameters:** `from` → `date_from`, `to` → `date_to`, `state` → `customer_state`, `category` → `category`
 - **Used when:** A customer state or category filter is set (always monthly: the mart has no week or day grouping).
 - **Mart:** `marts.fct_daily_sales_by_category_state` (columns: `date_day`, `gmv_brl`, `category_en`, `customer_state`)
-- **Computed in the web app:** None: one point per row.
+- **Computed in the web app:** None: one point per row. A period the date range cuts (e.g. Aug 2018, which ends on 19 Aug) is drawn hollow and named.
 - **Checked by `make trace-check`:** no (needs a filter value; covered by the unfiltered chart's check)
 
 ```sql
@@ -137,7 +137,7 @@ SELECT count(*) AS orders, count(delivered_to_customer_at) AS delivered_orders, 
 - **Fixed parameters:** `group_by=month`
 - **Filters → parameters:** `from` → `date_from`, `to` → `date_to`, `state` → `customer_state`, `seller_state` → `seller_state`
 - **Mart:** `marts.fct_deliveries` (columns: `purchase_date`, `is_late`, `delivered_to_customer_at`, `is_outcome_mature`)
-- **Computed in the web app:** None. Months with fewer than 30 delivered orders are marked as small samples.
+- **Computed in the web app:** None. Months with fewer than 30 delivered orders are marked as small samples; a month the counted range only partly covers (e.g. Jul 2018, counted to 1 Jul) is drawn hollow and named.
 - **Checked by `make trace-check`:** yes
 
 ```sql
@@ -151,7 +151,7 @@ SELECT date_trunc('month', purchase_date)::date AS "group", count(delivered_to_c
 - **Fixed parameters:** `group_by=customer_state`
 - **Filters → parameters:** `from` → `date_from`, `to` → `date_to`, `state` → `customer_state`, `seller_state` → `seller_state`
 - **Mart:** `marts.fct_deliveries` (columns: `customer_state`, `is_late`, `delivery_days`, `delivered_to_customer_at`)
-- **Computed in the web app:** Sorts by late rate. States with fewer than 30 delivered orders are marked as small samples.
+- **Computed in the web app:** Sorts by late rate, highest first, with states under 30 delivered orders after the rest (still sorted, hatched) and states with no value last. Writes the rate and n beside each bar.
 - **Checked by `make trace-check`:** yes
 
 ```sql
@@ -165,7 +165,7 @@ SELECT customer_state AS "group", count(delivered_to_customer_at) AS delivered_o
 - **Fixed parameters:** `group_by=seller_state`
 - **Filters → parameters:** `from` → `date_from`, `to` → `date_to`, `state` → `customer_state`, `seller_state` → `seller_state`
 - **Mart:** `marts.fct_deliveries` (columns: `seller_state`, `is_late`, `delivery_days`, `delivered_to_customer_at`)
-- **Computed in the web app:** Sorts by late rate. States with fewer than 30 delivered orders are marked as small samples.
+- **Computed in the web app:** Sorts by late rate, highest first, with states under 30 delivered orders after the rest (still sorted, hatched) and states with no value last. Writes the rate and n beside each bar.
 - **Checked by `make trace-check`:** yes
 
 ```sql
@@ -224,7 +224,7 @@ SELECT r.review_score, count(*) AS reviews FROM marts.fct_reviews r JOIN marts.f
 - **Fixed parameters:** `group_by=month`
 - **Filters → parameters:** `from` → `date_from`, `to` → `date_to`, `state` → `customer_state`
 - **Mart:** `marts.fct_reviews` (columns: `review_score`, `purchase_date`)
-- **Computed in the web app:** None. Months with fewer than 30 reviews are marked as small samples.
+- **Computed in the web app:** None. Months with fewer than 30 reviews are marked as small samples; a month the counted range only partly covers (e.g. Jul 2018, counted to 1 Jul) is drawn hollow and named.
 - **Checked by `make trace-check`:** yes
 
 ```sql
@@ -238,7 +238,7 @@ SELECT date_trunc('month', r.purchase_date)::date AS "group", count(*) AS review
 - **Fixed parameters:** `group_by=customer_state`
 - **Filters → parameters:** `from` → `date_from`, `to` → `date_to`, `state` → `customer_state`
 - **Mart:** `marts.fct_reviews joined to marts.fct_orders` (columns: `review_score`, `customer_state`)
-- **Computed in the web app:** Sorts by average score, lowest first. States with fewer than 30 reviews are marked as small samples.
+- **Computed in the web app:** Sorts by average score, lowest first, with states under 30 reviews after the rest (still sorted, hatched). Writes the score and n beside each bar.
 - **Checked by `make trace-check`:** yes
 
 ```sql

@@ -5,7 +5,7 @@ import { useMemo } from "react";
 import { CHART_COLORS } from "@/lib/theme/tokens";
 
 import { EChart, escapeHtml } from "./echart";
-import { axisLabel, type Datum, type ValueKind } from "./value-format";
+import { axisLabel, tooltipLines, type Datum, type ValueKind } from "./value-format";
 
 interface LineChartProps {
   data: Datum[];
@@ -16,7 +16,7 @@ interface LineChartProps {
   fromZero?: boolean;
 }
 
-/** One series over time: 2px line, markers, small samples as hollow ochre markers. */
+/** One series over time: 2px line, a marker on every point; small samples and partial periods hollow ochre. */
 export function TimeSeriesChart({
   data,
   kind,
@@ -46,28 +46,29 @@ export function TimeSeriesChart({
         trigger: "axis",
         axisPointer: { type: "line", lineStyle: { color: CHART_COLORS.axis } },
         formatter: (params: { dataIndex: number }[]) => {
-          const d = data[params[0].dataIndex];
-          const parts = [`<strong>${escapeHtml(d.label)}</strong>`, escapeHtml(d.display)];
-          if (d.nText) parts.push(escapeHtml(d.nText));
-          if (d.small) parts.push("Small sample (fewer than 30)");
-          return parts.join("<br/>");
+          const [title, ...rest] = tooltipLines(data[params[0].dataIndex]);
+          return [`<strong>${escapeHtml(title)}</strong>`, ...rest.map(escapeHtml)].join("<br/>");
         },
       },
       series: [
         {
           type: "line",
-          showSymbol: data.length <= 40,
-          symbolSize: 8,
+          // Markers on every point, smaller when points are dense (daily).
+          showSymbol: true,
+          symbolSize: data.length > 60 ? 4 : 8,
           connectNulls: false,
           lineStyle: { width: 2, color },
           itemStyle: { color },
-          data: data.map((d) => ({
-            value: d.value,
-            symbol: d.small ? "emptyCircle" : "circle",
-            itemStyle: d.small
-              ? { color: CHART_COLORS.caution, borderColor: CHART_COLORS.caution }
-              : undefined,
-          })),
+          data: data.map((d) => {
+            const hollow = d.small || d.partial !== undefined;
+            return {
+              value: d.value,
+              symbol: hollow ? "emptyCircle" : "circle",
+              itemStyle: hollow
+                ? { color: CHART_COLORS.caution, borderColor: CHART_COLORS.caution, borderWidth: 2 }
+                : undefined,
+            };
+          }),
         },
       ],
     };

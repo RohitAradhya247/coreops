@@ -48,7 +48,7 @@
       "when": "No customer state or category filter",
       "mart": "marts.fct_daily_sales",
       "columns": ["date_day", "week_start", "month_start", "gmv_brl", "orders", "gmv_orders"],
-      "web": "None: one point per row.",
+      "web": "None: one point per row. A period the date range cuts (e.g. Aug 2018, which ends on 19 Aug) is drawn hollow and named.",
       "sql": "SELECT month_start AS period_start, sum(gmv_brl) AS gmv_brl, sum(orders) AS orders FROM marts.fct_daily_sales WHERE window_period = 'core' AND date_day BETWEEN :date_from AND :date_to GROUP BY month_start ORDER BY month_start",
       "check": {
         "kind": "rows",
@@ -72,7 +72,7 @@
       "when": "A customer state or category filter is set (always monthly: the mart has no week or day grouping).",
       "mart": "marts.fct_daily_sales_by_category_state",
       "columns": ["date_day", "gmv_brl", "category_en", "customer_state"],
-      "web": "None: one point per row.",
+      "web": "None: one point per row. A period the date range cuts (e.g. Aug 2018, which ends on 19 Aug) is drawn hollow and named.",
       "sql": "SELECT date_trunc('month', date_day)::date AS month_start, sum(gmv_brl) AS gmv_brl FROM marts.fct_daily_sales_by_category_state WHERE window_period = 'core' AND date_day BETWEEN :date_from AND :date_to [AND customer_state = :state] [AND category_en = :category] GROUP BY 1 ORDER BY 1",
       "check": null
     },
@@ -203,7 +203,7 @@
       "when": null,
       "mart": "marts.fct_deliveries",
       "columns": ["purchase_date", "is_late", "delivered_to_customer_at", "is_outcome_mature"],
-      "web": "None. Months with fewer than 30 delivered orders are marked as small samples.",
+      "web": "None. Months with fewer than 30 delivered orders are marked as small samples; a month the counted range only partly covers (e.g. Jul 2018, counted to 1 Jul) is drawn hollow and named.",
       "sql": "SELECT date_trunc('month', purchase_date)::date AS \"group\", count(delivered_to_customer_at) AS delivered_orders, avg(is_late::int) AS late_rate FROM marts.fct_deliveries WHERE is_outcome_mature AND purchase_date BETWEEN greatest(:date_from, (SELECT core_window_start FROM marts.meta_as_of)) AND least(:date_to, (SELECT outcome_mature_through FROM marts.meta_as_of)) GROUP BY 1 ORDER BY 1",
       "check": {
         "kind": "rows",
@@ -227,7 +227,7 @@
       "when": null,
       "mart": "marts.fct_deliveries",
       "columns": ["customer_state", "is_late", "delivery_days", "delivered_to_customer_at"],
-      "web": "Sorts by late rate. States with fewer than 30 delivered orders are marked as small samples.",
+      "web": "Sorts by late rate, highest first, with states under 30 delivered orders after the rest (still sorted, hatched) and states with no value last. Writes the rate and n beside each bar.",
       "sql": "SELECT customer_state AS \"group\", count(delivered_to_customer_at) AS delivered_orders, avg(is_late::int) AS late_rate, avg(delivery_days) AS avg_delivery_days FROM marts.fct_deliveries WHERE is_outcome_mature AND purchase_date BETWEEN greatest(:date_from, (SELECT core_window_start FROM marts.meta_as_of)) AND least(:date_to, (SELECT outcome_mature_through FROM marts.meta_as_of)) GROUP BY 1 ORDER BY 1",
       "check": {
         "kind": "rows",
@@ -251,7 +251,7 @@
       "when": null,
       "mart": "marts.fct_deliveries",
       "columns": ["seller_state", "is_late", "delivery_days", "delivered_to_customer_at"],
-      "web": "Sorts by late rate. States with fewer than 30 delivered orders are marked as small samples.",
+      "web": "Sorts by late rate, highest first, with states under 30 delivered orders after the rest (still sorted, hatched) and states with no value last. Writes the rate and n beside each bar.",
       "sql": "SELECT seller_state AS \"group\", count(delivered_to_customer_at) AS delivered_orders, avg(is_late::int) AS late_rate FROM marts.fct_deliveries WHERE is_outcome_mature AND purchase_date BETWEEN greatest(:date_from, (SELECT core_window_start FROM marts.meta_as_of)) AND least(:date_to, (SELECT outcome_mature_through FROM marts.meta_as_of)) GROUP BY 1 ORDER BY 1",
       "check": {
         "kind": "rows",
@@ -334,7 +334,7 @@
       "when": null,
       "mart": "marts.fct_reviews",
       "columns": ["review_score", "purchase_date"],
-      "web": "None. Months with fewer than 30 reviews are marked as small samples.",
+      "web": "None. Months with fewer than 30 reviews are marked as small samples; a month the counted range only partly covers (e.g. Jul 2018, counted to 1 Jul) is drawn hollow and named.",
       "sql": "SELECT date_trunc('month', r.purchase_date)::date AS \"group\", count(*) AS reviews, avg(r.review_score) AS avg_score FROM marts.fct_reviews r JOIN marts.fct_orders o USING (order_id) WHERE r.is_outcome_mature AND r.purchase_date BETWEEN greatest(:date_from, (SELECT core_window_start FROM marts.meta_as_of)) AND least(:date_to, (SELECT outcome_mature_through FROM marts.meta_as_of)) GROUP BY 1 ORDER BY 1",
       "check": {
         "kind": "rows",
@@ -353,7 +353,7 @@
       "when": null,
       "mart": "marts.fct_reviews joined to marts.fct_orders",
       "columns": ["review_score", "customer_state"],
-      "web": "Sorts by average score, lowest first. States with fewer than 30 reviews are marked as small samples.",
+      "web": "Sorts by average score, lowest first, with states under 30 reviews after the rest (still sorted, hatched). Writes the score and n beside each bar.",
       "sql": "SELECT o.customer_state AS \"group\", count(*) AS reviews, avg(r.review_score) AS avg_score, avg((r.review_score <= 2)::int) AS share_score_1_2 FROM marts.fct_reviews r JOIN marts.fct_orders o USING (order_id) WHERE r.is_outcome_mature AND r.purchase_date BETWEEN greatest(:date_from, (SELECT core_window_start FROM marts.meta_as_of)) AND least(:date_to, (SELECT outcome_mature_through FROM marts.meta_as_of)) GROUP BY 1 ORDER BY 1",
       "check": {
         "kind": "rows",

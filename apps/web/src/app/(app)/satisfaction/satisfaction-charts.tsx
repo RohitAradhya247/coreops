@@ -17,6 +17,8 @@ import {
 import {
   byValueAscending,
   groupLabel,
+  markPartialMonths,
+  partialNote,
   reviewsN,
   scoreDatum,
   scoreDistribution,
@@ -182,8 +184,12 @@ export async function ScoreByMonth({ view }: { view: SatisfactionView }) {
   const chartId = "satisfaction-by-month";
   const { result, request } = await fetchSummary(view, chartId);
   const rows = result.ok ? result.data.data : [];
-  const data = rows.map((r) => scoreDatum(r, "month"));
   const scope = result.ok ? result.data.scope : null;
+  const data = markPartialMonths(
+    rows.map((r) => scoreDatum(r, "month")),
+    rows,
+    scope,
+  );
   return (
     <ChartFrame
       chartId={chartId}
@@ -191,12 +197,15 @@ export async function ScoreByMonth({ view }: { view: SatisfactionView }) {
       requests={[request]}
       scope={scope}
       filtersApplied={labels(view)}
-      notes={notesFor(
-        scope,
-        view.filters.to,
-        data.some((d) => d.small),
-        "Hollow ochre points",
-      )}
+      notes={[
+        ...notesFor(
+          scope,
+          view.filters.to,
+          data.some((d) => d.small),
+          "Hollow ochre points",
+        ),
+        ...[partialNote(data)].filter((x): x is string => x !== null),
+      ]}
       table={reviewTable(rows, "month", "Month")}
     >
       {!result.ok ? (

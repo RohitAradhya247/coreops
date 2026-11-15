@@ -141,3 +141,13 @@ export function categoryMonthHeatmap(rows: CategoryStateSales[], top: number): H
     categories,
   };
 }
+
+/**
+ * Orders counts every order placed; the AOV's n counts only orders with GMV. Say what the gap
+ * is, so the two figures reconcile on screen.
+ */
+export function ordersNote(orders: number, gmvOrders: number | null): string | undefined {
+  if (gmvOrders === null) return undefined;
+  const other = orders - gmvOrders;
+  return `All orders placed, including ${formatCount(other)} cancelled, unavailable or without items; ${formatCount(gmvOrders)} have GMV (the AOV's n).`;
+}

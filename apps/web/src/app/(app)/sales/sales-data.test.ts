@@ -5,6 +5,7 @@ import type { CategoryStateSales, SalesPoint } from "@/lib/api/types";
 import {
   categoryMonthHeatmap,
   categoryName,
+  ordersNote,
   periodLabel,
   topWithOther,
   totalsFromCategoryState,
@@ -115,5 +116,15 @@ describe("categoryMonthHeatmap", () => {
     expect(heat.yLabels).toEqual(["Toys", "Bed bath"]);
     expect(heat.cells).toHaveLength(3);
     expect(heat.cells).toContainEqual({ x: 1, y: 0, value: 10, display: "BRL 10.00" });
+  });
+});
+
+describe("ordersNote", () => {
+  it("reconciles orders with the AOV's n (real core-window counts)", () => {
+    // 97,891 orders = 96,731 with GMV + 1,155 cancelled or unavailable + 5 without items.
+    expect(ordersNote(97891, 96731)).toBe(
+      "All orders placed, including 1,160 cancelled, unavailable or without items; 96,731 have GMV (the AOV's n).",
+    );
+    expect(ordersNote(10, null)).toBeUndefined();
   });
 });

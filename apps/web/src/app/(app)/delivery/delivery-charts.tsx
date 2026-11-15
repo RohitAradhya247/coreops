@@ -14,6 +14,8 @@ import {
   formatVsEstimate,
   groupLabel,
   lateRateDatum,
+  markPartialMonths,
+  partialNote,
   worstRoutes,
   type GroupKind,
 } from "@/lib/summaries";
@@ -143,8 +145,13 @@ export async function LateByMonth({ view }: { view: DeliveryView }) {
   const chartId = "delivery-late-by-month";
   const { result, request } = await fetchSummary(view, chartId);
   const rows = result.ok ? result.data.data : [];
-  const data = rows.map((r) => lateRateDatum(r, "month"));
-  const notes = [clipNote(result.ok ? result.data.scope : null, view.filters.to)];
+  const scope = result.ok ? result.data.scope : null;
+  const data = markPartialMonths(
+    rows.map((r) => lateRateDatum(r, "month")),
+    rows,
+    scope,
+  );
+  const notes = [clipNote(scope, view.filters.to), partialNote(data)];
   if (data.some((d) => d.small))
     notes.push(`Hollow ochre points: fewer than ${SMALL_SAMPLE} delivered orders.`);
   return (

@@ -7,14 +7,15 @@ import { ChartEmpty, ChartError } from "@/components/dashboard/states";
 import type { ApiFailure } from "@/lib/api/failure";
 import { categoryFilterLabel, narrowOptions, rangeAndStateLabels } from "@/lib/dashboard";
 import type { DateRange, SalesFilters } from "@/lib/filters";
-import { formatDay } from "@/lib/format/dates";
 import { formatBRL, formatCount, formatN } from "@/lib/format/numbers";
 import { fetchMonthKeyed } from "@/lib/row-cap";
+import { markPartialPeriods, partialNote } from "@/lib/summaries";
 import { chartQuery, salesByCategoryState, salesDaily, type Query } from "@/server/marts";
 
 import {
   categoryMonthHeatmap,
   categoryName,
+  ordersNote,
   stateName,
   topWithOther,
   totalsFromCategoryState,
@@ -35,16 +36,6 @@ export interface SalesView {
 }
 
 type CategoryStateQuery = Query<"/v1/sales/by-category-state">;
-
-/** The last week or month is partial when the range stops inside it. */
-function partialPeriodNote(to: string, grain: "day" | "week" | "month"): string | null {
-  if (grain === "day") return null;
-  const [y, m, d] = to.split("-").map(Number);
-  const monthEnd = new Date(Date.UTC(y, m, 0)).getUTCDate();
-  const weekday = new Date(Date.UTC(y, m - 1, d)).getUTCDay(); // 0 = Sunday
-  const complete = grain === "month" ? d === monthEnd : weekday === 0;
-  return complete ? null : `The last ${grain} is partial: the range ends on ${formatDay(to)}.`;
-}
 
 function labels(view: SalesView): string[] {
   return [
@@ -108,7 +99,7 @@ export async function SalesHeadline({ view }: { view: SalesView }) {
           <Stat
             label="Orders"
             value={totals.orders === null ? "—" : formatCount(totals.orders)}
-            note={totals.orders === null ? noOrders : undefined}
+            note={totals.orders === null ? noOrders : ordersNote(totals.orders, totals.gmvOrders)}
           />
           <Stat
             label="Average order value"
@@ -147,17 +138,26 @@ export async function GmvTrend({ view }: { view: SalesView }) {
         chartQuery(chartId, { date_from: filters.from, date_to: filters.to, grain: filters.grain }),
       );
   const { result } = fetched;
-  const data = !result.ok
+  const grain = view.narrowed ? "month" : filters.grain;
+  const rows = result.ok
+    ? (result.data.data as { period_start?: string; month_start?: string | null }[])
+    : [];
+  const unmarked = !result.ok
     ? []
     : view.narrowed
       ? trendFromCategoryState(result.data.data as Parameters<typeof trendFromCategoryState>[0])
       : trendFromDaily(result.data.data as Parameters<typeof trendFromDaily>[0], filters.grain);
+  // Periods the range cuts (e.g. Aug 2018, which ends on 19 Aug) are drawn hollow and named.
+  const starts = rows
+    .filter((r) => !view.narrowed || r.month_start)
+    .map((r) => r.period_start ?? r.month_start);
+  const data = markPartialPeriods(unmarked, starts, grain, filters.from, filters.to);
   const grainNote =
     view.narrowed && filters.grain !== "month"
       ? ["Monthly: with a state or category filter the data comes by month only."]
       : [];
-  const partial = partialPeriodNote(filters.to, view.narrowed ? "month" : filters.grain);
-  if (partial && data.length > 0) grainNote.push(partial);
+  const partial = partialNote(data, grain);
+  if (partial) grainNote.push(partial);
   return (
     <ChartFrame
       chartId={chartId}

@@ -8,6 +8,8 @@ import {
   formatVsEstimate,
   groupLabel,
   lateRateDatum,
+  markPartialMonths,
+  partialNote,
   scoreDatum,
   scoreDistribution,
   worstRoutes,
@@ -56,6 +58,7 @@ describe("data with n", () => {
       value: 0,
       display: "0.00%",
       nText: "n = 156 delivered orders",
+      nCount: 156,
       small: false,
     });
     expect(lateRateDatum(delivery("RR", 12, 0.25), "state").small).toBe(true);
@@ -71,6 +74,7 @@ describe("data with n", () => {
       value: 3.9864864864864864,
       display: "3.99",
       nText: "n = 74 reviews",
+      nCount: 74,
       small: false,
     });
   });
@@ -83,6 +87,65 @@ describe("data with n", () => {
     ];
     expect(byValueDescending(data).map((d) => d.label)).toEqual(["C", "B", "A"]);
     expect(byValueAscending(data).map((d) => d.label)).toEqual(["B", "C", "A"]);
+  });
+});
+
+describe("ranking", () => {
+  it("puts small samples after the rest, still sorted, and no value last", () => {
+    // Seller-state case: PA, PI with 0% on a handful of orders must not rank as the best.
+    const data = [
+      lateRateDatum(delivery("SP", 5000, 0.08), "state"),
+      lateRateDatum(delivery("PA", 4, 0), "state"),
+      lateRateDatum(delivery("RJ", 900, 0.06), "state"),
+      lateRateDatum(delivery("AM", 3, 0.33), "state"),
+      lateRateDatum(delivery("AC", 0, null), "state"),
+    ];
+    expect(byValueDescending(data).map((d) => d.label.slice(-3, -1))).toEqual([
+      "SP",
+      "RJ",
+      "AM",
+      "PA",
+      "AC",
+    ]);
+    expect(byValueAscending(data).map((d) => d.label.slice(-3, -1))).toEqual([
+      "RJ",
+      "SP",
+      "PA",
+      "AM",
+      "AC",
+    ]);
+  });
+});
+
+describe("partial months", () => {
+  const scope = {
+    as_of_date: "2018-08-19",
+    outcome_maturity_days: 49,
+    outcome_mature_through: "2018-07-01",
+    window: "core" as const,
+    maturity: "mature" as const,
+    effective_date_from: "2017-01-01",
+    effective_date_to: "2018-07-01",
+  };
+
+  it("marks the month the maturity cut-off splits, and names it", () => {
+    const rows = [delivery("2018-06-01", 6096, 0.0116), delivery("2018-07-01", 156, 0)];
+    const data = markPartialMonths(
+      rows.map((r) => lateRateDatum(r, "month")),
+      rows,
+      scope,
+    );
+    expect(data.map((d) => d.partial)).toEqual([undefined, "1 Jul 2018"]);
+    expect(partialNote(data)).toBe(
+      "Partial month, drawn hollow: Jul 2018 covers 1 Jul 2018 only (n = 156 delivered orders).",
+    );
+  });
+
+  it("leaves everything alone without an effective range", () => {
+    const rows = [delivery("2018-07-01", 156, 0)];
+    const data = rows.map((r) => lateRateDatum(r, "month"));
+    expect(markPartialMonths(data, rows, null)).toBe(data);
+    expect(partialNote(data)).toBeNull();
   });
 });
 
