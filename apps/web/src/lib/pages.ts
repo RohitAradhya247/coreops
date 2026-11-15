@@ -90,6 +90,20 @@ export function safeNext(next: string | null | undefined): string | null {
   return `${url.pathname}${url.search}`;
 }
 
+/** Filters that mean the same thing on every page that accepts them. */
+const SHARED_FILTERS = ["from", "to", "state"] as const;
+
+/** Link to `target`, carrying over the shared filters it accepts (so the period is kept). */
+export function hrefWithFilters(target: AppPage, current: URLSearchParams): string {
+  const params = new URLSearchParams();
+  for (const key of SHARED_FILTERS) {
+    const value = current.get(key);
+    if (value && target.filterKeys.includes(key)) params.set(key, value);
+  }
+  const query = params.toString();
+  return query ? `${target.path}?${query}` : target.path;
+}
+
 /** Login URL that brings the user back to `returnTo` afterwards. */
 export function loginUrl(reason: "expired" | "signed_out" | null, returnTo: string | null): string {
   const params = new URLSearchParams();

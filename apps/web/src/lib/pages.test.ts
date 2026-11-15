@@ -2,7 +2,15 @@ import { describe, expect, it } from "vitest";
 
 import type { Permission, Role } from "@/lib/api/types";
 
-import { PAGES, landingPath, loginUrl, pageForPath, pagesFor, safeNext } from "./pages";
+import {
+  PAGES,
+  hrefWithFilters,
+  landingPath,
+  loginUrl,
+  pageForPath,
+  pagesFor,
+  safeNext,
+} from "./pages";
 
 /** The API's role → permission map (services/api/src/coreops_api/auth/permissions.py). */
 const EVERY: Permission[] = ["meta:read", "summary:read", "catalog:read"];
@@ -79,6 +87,21 @@ describe("loginUrl", () => {
     expect(loginUrl(null, "//evil.example")).toBe("/login");
     expect(loginUrl("signed_out", null)).toBe("/login?reason=signed_out");
     expect(loginUrl(null, "/")).toBe("/login");
+  });
+});
+
+describe("hrefWithFilters", () => {
+  const current = new URLSearchParams(
+    "from=2017-01-01&to=2017-12-31&state=SP&category=toys&page=3",
+  );
+  it("carries the period and customer state to pages that accept them", () => {
+    expect(hrefWithFilters(PAGES[1], current)).toBe(
+      "/delivery?from=2017-01-01&to=2017-12-31&state=SP",
+    );
+  });
+  it("drops page-specific filters and filters the target doesn't take", () => {
+    expect(hrefWithFilters(PAGES[3], current)).toBe("/sellers");
+    expect(hrefWithFilters(PAGES[0], new URLSearchParams())).toBe("/sales");
   });
 });
 

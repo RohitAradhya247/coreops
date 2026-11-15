@@ -12,10 +12,10 @@ export default async function Forbidden() {
   const allowed = pagesFor(session.me.permissions);
   return (
     <section aria-labelledby="forbidden-title" className="max-w-prose">
-      <h1 id="forbidden-title" className="text-2xl font-semibold">
+      <h1 id="forbidden-title" className="text-3xl font-semibold tracking-tight text-ink">
         {page ? `You can't open ${page.title}` : "You can't open this page"}
       </h1>
-      <p className="mt-3">
+      <p className="mt-3 text-lg text-ink-secondary">
         Your role ({session.me.role}) doesn&apos;t include this dashboard.
         {allowed.length > 0 ? " You can open:" : " Your role has no dashboards."}
       </p>
@@ -23,7 +23,7 @@ export default async function Forbidden() {
         <ul className="mt-3 list-disc pl-6">
           {allowed.map((p) => (
             <li key={p.id}>
-              <Link href={p.path} className="underline underline-offset-4">
+              <Link href={p.path} className="text-brand-strong underline">
                 {p.title}
               </Link>
             </li>

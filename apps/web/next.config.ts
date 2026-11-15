@@ -10,6 +10,8 @@ const nextConfig: NextConfig = {
   // buy nothing here. See docs/plans/phase-3.md, section 3.
   cacheComponents: false,
   poweredByHeader: false,
+  // The dev badge covers the sign-out button in screenshots.
+  devIndicators: false,
   experimental: {
     // forbidden() and forbidden.tsx (experimental in Next 16).
     authInterrupts: true,
