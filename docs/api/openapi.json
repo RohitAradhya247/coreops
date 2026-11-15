@@ -444,13 +444,11 @@
             "type": "string"
           },
           "test_mode": {
-            "default": false,
             "description": "Scripted answers (CI end-to-end only)",
             "title": "Test Mode",
             "type": "boolean"
           },
           "truncated": {
-            "default": false,
             "title": "Truncated",
             "type": "boolean"
           },
@@ -474,7 +472,20 @@
           "conversation_id",
           "status",
           "route",
-          "answer"
+          "refusal_kind",
+          "answer",
+          "sql",
+          "views",
+          "columns",
+          "rows",
+          "row_count",
+          "truncated",
+          "n_columns",
+          "rules_applied",
+          "filters_applied",
+          "sources",
+          "warnings",
+          "test_mode"
         ],
         "title": "ChatAnswer",
         "type": "object"

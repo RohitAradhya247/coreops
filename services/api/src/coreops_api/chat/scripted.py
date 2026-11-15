@@ -26,8 +26,9 @@ DOC_WORDS = ("refund", "policy", "commission", "playbook", "return", "glossary")
 
 
 def _question(request: LLMRequest) -> str:
-    match = re.search(r"Question: (.*)", request.messages[0].text)
-    return (match.group(1) if match else request.messages[0].text).lower()
+    # The last "Question:" line is this turn's; earlier ones are the conversation's history.
+    found = re.findall(r"^(?:\d+\. )?Question: (.*)$", request.messages[0].text, re.MULTILINE)
+    return (found[-1] if found else request.messages[0].text).lower()
 
 
 def _route(question: str) -> Scripted:

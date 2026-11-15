@@ -42,22 +42,22 @@ class ChatAnswer(BaseModel):
     conversation_id: uuid.UUID
     status: Literal["answered", "refused", "clarify", "sql_rejected", "failed"]
     route: Route | None
-    refusal_kind: str | None = None
+    refusal_kind: str | None
     answer: str
-    sql: str | None = Field(default=None, description="The SQL that ran, as checked")
-    views: list[str] = Field(default_factory=list)
-    columns: list[ResultColumn] = Field(default_factory=list)
+    sql: str | None = Field(description="The SQL that ran, as checked")
+    views: list[str]
+    columns: list[ResultColumn]
     rows: list[list[str | int | float | bool | None]] = Field(
-        default_factory=list, description="Money and decimals as exact strings"
+        description="Money and decimals as exact strings"
     )
-    row_count: int | None = None
-    truncated: bool = False
-    n_columns: list[str] = Field(default_factory=list, description="Columns holding an n")
-    rules_applied: list[RuleApplied] = Field(default_factory=list)
-    filters_applied: list[str] = Field(default_factory=list)
-    sources: list[Source] = Field(default_factory=list)
-    warnings: list[str] = Field(default_factory=list)
-    test_mode: bool = Field(default=False, description="Scripted answers (CI end-to-end only)")
+    row_count: int | None
+    truncated: bool
+    n_columns: list[str] = Field(description="Columns holding an n")
+    rules_applied: list[RuleApplied]
+    filters_applied: list[str]
+    sources: list[Source]
+    warnings: list[str]
+    test_mode: bool = Field(description="Scripted answers (CI end-to-end only)")
 
 
 class HistoryTurn(BaseModel):

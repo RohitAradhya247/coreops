@@ -290,3 +290,20 @@ def test_zero_rows_answer_without_a_model_call(chat_db: ApiTestDb) -> None:
     provider = run(chat_db, turn, script)
     assert turn.answer == templates.no_rows(["Customer state: XX"])
     assert [r.feature for r in provider.requests] == ["chat.router", "chat.sql"]
+
+
+def test_the_ci_script_reads_this_turns_question_not_the_history() -> None:
+    from coreops_api.chat.prompts import sql_user_message
+    from coreops_api.chat.scripted import scripted_reply
+    from coreops_core.llm import CallContext, Message
+
+    text = sql_user_message("total gmv?", [("late rate by state", "select 1")])
+    request = LLMRequest(
+        feature="chat.sql",
+        model="claude-opus-5-5",
+        system="",
+        messages=[Message("user", text)],
+        context=CallContext(request_id=uuid.uuid4()),
+    )
+    reply = scripted_reply(request)
+    assert reply.json is not None and "gmv" in str(reply.json["sql"])

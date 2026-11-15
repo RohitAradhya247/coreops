@@ -15,6 +15,8 @@ import { log } from "./log";
 
 /** Longer than the API's 15 s statement timeout, so the API's own error wins when it can. */
 export const API_TIMEOUT_MS = 20_000;
+/** A chatbot answer takes up to three model calls; the API gives up after 75 s. */
+export const CHAT_TIMEOUT_MS = 90_000;
 
 export function apiBaseUrl(): string {
   return process.env.API_INTERNAL_URL ?? "http://localhost:8001";
@@ -27,6 +29,8 @@ export interface ApiClientOptions {
   clientAddress?: string | null;
   baseUrl?: string;
   fetchImpl?: typeof fetch;
+  /** Defaults to API_TIMEOUT_MS; the chatbot call gets CHAT_TIMEOUT_MS. */
+  timeoutMs?: number;
 }
 
 export type ApiClient = ReturnType<typeof createApiClient>;
@@ -42,7 +46,10 @@ export function createApiClient(options: ApiClientOptions = {}) {
     headers,
     fetch: (request: Request) =>
       fetchImpl(
-        new Request(request, { cache: "no-store", signal: AbortSignal.timeout(API_TIMEOUT_MS) }),
+        new Request(request, {
+          cache: "no-store",
+          signal: AbortSignal.timeout(options.timeoutMs ?? API_TIMEOUT_MS),
+        }),
       ),
   });
 }

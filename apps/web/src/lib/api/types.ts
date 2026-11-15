@@ -19,3 +19,7 @@ export type ReviewGroup = Schemas["ReviewGroup"];
 export type SellerRecord = Schemas["SellerRecord"];
 export type PageInfo = Schemas["PageInfo"];
 export type Grain = Schemas["Grain"];
+export type ChatAnswer = Schemas["ChatAnswer"];
+export type ChatHistoryTurn = Schemas["HistoryTurn"];
+export type DocumentPage = Schemas["DocumentPage"];
+export type ResultColumn = Schemas["ResultColumn"];
