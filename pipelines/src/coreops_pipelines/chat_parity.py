@@ -43,11 +43,13 @@ SELECT {group} count(*) AS orders, count(delivered_to_customer_at) AS delivered_
        percentile_cont(0.9) WITHIN GROUP (ORDER BY delivery_days) AS p90_delivery_days,
        avg(days_vs_estimate) AS avg_days_vs_estimate
 FROM delivery_outcomes {group_by}"""
+# A score count over the aggregate view is a SUM of per-day counts, and SUM over no rows is NULL,
+# so it needs coalesce to give 0 like the API (and like count(*) on the row view).
 REVIEW_DAILY = """
 SELECT {group} sum(reviews) AS reviews,
        sum(review_score * reviews)::numeric / nullif(sum(reviews), 0) AS avg_score,
-       sum(reviews) FILTER (WHERE review_score = 1) AS score_1,
-       sum(reviews) FILTER (WHERE review_score = 5) AS score_5,
+       coalesce(sum(reviews) FILTER (WHERE review_score = 1), 0) AS score_1,
+       coalesce(sum(reviews) FILTER (WHERE review_score = 5), 0) AS score_5,
        sum(answer_lag_days_sum) / nullif(sum(answer_lag_n), 0) AS avg_answer_lag_days
 FROM review_daily {group_by}"""
 REVIEW_ROWS = """

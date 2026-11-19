@@ -3,7 +3,11 @@
 from datetime import date
 from decimal import Decimal
 
-from coreops_pipelines.chat_parity import CHECKS, compare, grouped, same
+import psycopg
+from psycopg.rows import dict_row
+
+from coreops_core.testing import PgServer
+from coreops_pipelines.chat_parity import CHECKS, REVIEW_DAILY, compare, grouped, same
 
 CHECK = CHECKS[1]  # delivery by customer state
 
@@ -38,3 +42,23 @@ def test_every_check_reads_chat_views_only() -> None:
     for check in CHECKS:
         assert "marts." not in check.sql and check.scope in ("exec", "support", "analyst")
     assert "GROUP BY 1" in grouped("SELECT {group} 1 FROM x {group_by}", "a")
+
+
+def test_a_score_nobody_gave_counts_zero_on_the_aggregate_view(
+    pg_server: PgServer, test_database: str
+) -> None:
+    # CI's fixture data has states with no 1- or 5-star review; the API says 0 for them.
+    with psycopg.connect(pg_server.conninfo(test_database), row_factory=dict_row) as conn:
+        conn.execute(
+            "CREATE TEMP TABLE review_daily (customer_state text, review_score int,"
+            " reviews bigint, answer_lag_days_sum numeric, answer_lag_n bigint)"
+        )
+        conn.execute("INSERT INTO review_daily VALUES ('AM', 3, 2, 4, 2), ('SP', 1, 1, 1, 1)")
+        rows = conn.execute(grouped(REVIEW_DAILY, "customer_state")).fetchall()
+    by_state = {r["grp"]: r for r in rows}
+    assert (by_state["AM"]["score_1"], by_state["AM"]["score_5"]) == (0, 0)
+    assert (by_state["SP"]["score_1"], by_state["SP"]["score_5"]) == (1, 0)
+    check = next(c for c in CHECKS if c.name == "reviews by customer state, exec aggregates")
+    api = [{"group": "AM", "reviews": 2, "avg_score": 3, "avg_answer_lag_days": 2,
+            "score_counts": {"1": 0, "5": 0}}]  # fmt: skip
+    assert compare(check, [by_state["AM"]], api)[1] == []
