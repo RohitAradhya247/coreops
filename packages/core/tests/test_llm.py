@@ -8,6 +8,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from structlog.testing import capture_logs
 
 from coreops_core.llm import (
     PRICES,
@@ -131,6 +132,21 @@ def test_cost_uses_the_price_table() -> None:
     assert cost_usd("claude-opus-5-5", usage) == Decimal("6.200000")  # 4 + 2 + 0.20
     with pytest.raises(UnknownModelError):
         cost_usd("claude-unknown", usage)
+
+
+def test_a_haiku_prompt_over_100k_tokens_is_logged_as_an_error() -> None:
+    at_limit = Usage(input_tokens=60_000, cache_read_input_tokens=40_000)
+    over = Usage(input_tokens=60_000, cache_creation_input_tokens=1, cache_read_input_tokens=40_000)
+    with capture_logs() as logs:
+        cost_usd("claude-haiku-5-5", at_limit)
+        cost_usd("claude-opus-5-5", Usage(input_tokens=500_000))  # one rate on Opus
+    assert not [e for e in logs if e["log_level"] == "error"]
+    with capture_logs() as logs:
+        cost = cost_usd("claude-haiku-5-5", over)
+    [event] = logs
+    assert event["event"] == "llm_long_prompt_unpriced" and event["log_level"] == "error"
+    assert event["prompt_tokens"] == 100_001 and event["priced_up_to"] == 100_000
+    assert cost == Decimal("0.006400")  # still recorded, at the listed rate (a lower bound)
 
 
 def test_every_model_named_in_env_example_has_a_price() -> None:
