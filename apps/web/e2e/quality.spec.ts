@@ -3,9 +3,13 @@ import { expect, test } from "@playwright/test";
 
 import { PATHS, chartsSettled, signIn, watchCsp } from "./support";
 
+/** Overview (Phase 4.5) plus the four dashboards. */
+const PAGES = ["/overview", ...Object.values(PATHS)];
+const AXE_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+
 test("security headers are on every page", async ({ page }) => {
   await signIn(page, "admin");
-  for (const path of ["/login", ...Object.values(PATHS)]) {
+  for (const path of ["/login", ...PAGES]) {
     const response = await page.goto(path);
     const headers = response!.headers();
     const csp = headers["content-security-policy"];
@@ -23,25 +27,37 @@ test("security headers are on every page", async ({ page }) => {
   }
 });
 
-test("no page breaks the content security policy, and none has serious accessibility issues", async ({
-  page,
-}) => {
-  const violations = watchCsp(page);
-  await signIn(page, "admin");
-  for (const path of Object.values(PATHS)) {
-    await page.goto(path);
+for (const theme of ["light", "dark"] as const) {
+  test(`${theme}: no page breaks the content security policy, and none has serious accessibility issues`, async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await page.emulateMedia({ colorScheme: theme });
+    const violations = watchCsp(page);
+    await signIn(page, "admin");
+    const serious = async (where: string) => {
+      const results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
+      return results.violations
+        .filter((v) => v.impact === "serious" || v.impact === "critical")
+        .map((v) => `${where}: ${v.id} (${v.nodes.length})`);
+    };
+    for (const path of PAGES) {
+      await page.goto(path);
+      await chartsSettled(page);
+      expect(await serious(path)).toEqual([]);
+    }
+    // The Cmd+K palette, open, on top of Overview.
+    await page.goto("/overview");
     await chartsSettled(page);
-    const results = await new AxeBuilder({ page })
-      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-      .analyze();
-    const serious = results.violations.filter(
-      (v) => v.impact === "serious" || v.impact === "critical",
-    );
-    expect(serious.map((v) => `${path}: ${v.id} (${v.nodes.length})`)).toEqual([]);
-  }
-  await page.goto("/login");
-  expect(violations).toEqual([]);
-});
+    await page.keyboard.press("Control+k");
+    await expect(page.getByRole("combobox", { name: "Search pages or ask CoreOps" })).toBeFocused();
+    expect(await serious("palette")).toEqual([]);
+    await page.keyboard.press("Escape");
+    await page.goto("/login");
+    expect(await serious("/login")).toEqual([]);
+    expect(violations).toEqual([]);
+  });
+}
 
 test("the sign-in page has no serious accessibility issues", async ({ page }) => {
   await page.goto("/login");

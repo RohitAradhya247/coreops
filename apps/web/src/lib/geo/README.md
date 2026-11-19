@@ -16,6 +16,7 @@ bundle, so drawing a map makes no external request.
   3 decimal places. About 65 KB.
 - **Rebuild:** download and unzip the source anywhere outside the repo, then
   `node scripts/build-brazil-shapes.mjs /path/to/ne_10m_admin_1_states_provinces.shp`.
-  The script uses `mapshaper` (dev dependency, MPL-2.0; a build-time tool only, not shipped).
+  The script runs `mapshaper@0.8.5` (MPL-2.0) on demand with `pnpm dlx`; it is not a dependency
+  of the app and is never shipped.
 - **Checked by** `brazil-states.test.ts`: exactly 27 features whose codes are the 27 UF codes
   the app's filters and the marts use, DF included.

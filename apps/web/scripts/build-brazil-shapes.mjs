@@ -22,8 +22,10 @@ const out = path.resolve(here, "../src/lib/geo/brazil-states.json");
 execFileSync(
   "pnpm",
   [
-    "exec",
-    "mapshaper",
+    // Run on demand at a pinned version, not a dev dependency: mapshaper pulls native build
+    // dependencies that nothing else in the app needs.
+    "dlx",
+    "mapshaper@0.8.5",
     "-i",
     source,
     "-filter",
