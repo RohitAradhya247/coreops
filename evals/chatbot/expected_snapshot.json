@@ -37,111 +37,111 @@
  "follow-02": {
   "rows": [
    {
-    "key": "AC",
+    "label": "AC",
     "late_rate": "0.04109589041095890411"
    },
    {
-    "key": "AL",
+    "label": "AL",
     "late_rate": "0.22625698324022346369"
    },
    {
-    "key": "AM",
+    "label": "AM",
     "late_rate": "0.03200000000000000000"
    },
    {
-    "key": "AP",
+    "label": "AP",
     "late_rate": "0.03389830508474576271"
    },
    {
-    "key": "BA",
+    "label": "BA",
     "late_rate": "0.13314646110721793973"
    },
    {
-    "key": "CE",
+    "label": "CE",
     "late_rate": "0.15432098765432098765"
    },
    {
-    "key": "DF",
+    "label": "DF",
     "late_rate": "0.05995475113122171946"
    },
    {
-    "key": "ES",
+    "label": "ES",
     "late_rate": "0.11575381140598531903"
    },
    {
-    "key": "GO",
+    "label": "GO",
     "late_rate": "0.06968641114982578397"
    },
    {
-    "key": "MA",
+    "label": "MA",
     "late_rate": "0.17984496124031007752"
    },
    {
-    "key": "MG",
+    "label": "MG",
     "late_rate": "0.05004003202562049640"
    },
    {
-    "key": "MS",
+    "label": "MS",
     "late_rate": "0.09076175040518638574"
    },
    {
-    "key": "MT",
+    "label": "MT",
     "late_rate": "0.06608478802992518703"
    },
    {
-    "key": "PA",
+    "label": "PA",
     "late_rate": "0.12232779097387173397"
    },
    {
-    "key": "PB",
+    "label": "PB",
     "late_rate": "0.11389521640091116173"
    },
    {
-    "key": "PE",
+    "label": "PE",
     "late_rate": "0.10284463894967177243"
    },
    {
-    "key": "PI",
+    "label": "PI",
     "late_rate": "0.15130023640661938534"
    },
    {
-    "key": "PR",
+    "label": "PR",
     "late_rate": "0.04285714285714285714"
    },
    {
-    "key": "RJ",
+    "label": "RJ",
     "late_rate": "0.13168271435121503897"
    },
    {
-    "key": "RN",
+    "label": "RN",
     "late_rate": "0.10426540284360189573"
    },
    {
-    "key": "RO",
+    "label": "RO",
     "late_rate": "0.03181818181818181818"
    },
    {
-    "key": "RR",
+    "label": "RR",
     "late_rate": "0.14285714285714285714"
    },
    {
-    "key": "RS",
+    "label": "RS",
     "late_rate": "0.06575052854122621564"
    },
    {
-    "key": "SC",
+    "label": "SC",
     "late_rate": "0.08920634920634920635"
    },
    {
-    "key": "SE",
+    "label": "SE",
     "late_rate": "0.17314487632508833922"
    },
    {
-    "key": "SP",
+    "label": "SP",
     "late_rate": "0.04135599098318016300"
    },
    {
-    "key": "TO",
+    "label": "TO",
     "late_rate": "0.10000000000000000000"
    }
   ]
@@ -157,11 +157,11 @@
   "rows": [
    {
     "avg_score": "3.8382313532827155",
-    "key": "RJ"
+    "label": "RJ"
    },
    {
     "avg_score": "4.1638636491901349",
-    "key": "SP"
+    "label": "SP"
    }
   ]
  },
@@ -203,31 +203,31 @@
  "rules-04": {
   "rows": [
    {
-    "key": "2018-01-01",
+    "label": "2018-01-01",
     "late_rate": "0.05700947800254632904"
    },
    {
-    "key": "2018-02-01",
+    "label": "2018-02-01",
     "late_rate": "0.14139719341061622941"
    },
    {
-    "key": "2018-03-01",
+    "label": "2018-03-01",
     "late_rate": "0.18963301442239040411"
    },
    {
-    "key": "2018-04-01",
+    "label": "2018-04-01",
     "late_rate": "0.04501323918799646955"
    },
    {
-    "key": "2018-05-01",
+    "label": "2018-05-01",
     "late_rate": "0.06563935397836716551"
    },
    {
-    "key": "2018-06-01",
+    "label": "2018-06-01",
     "late_rate": "0.01164698162729658793"
    },
    {
-    "key": "2018-07-01",
+    "label": "2018-07-01",
     "late_rate": "0.00000000000000000000"
    }
   ]
@@ -264,35 +264,35 @@
   "rows": [
    {
     "gmv": "711907.85",
-    "key": "2018-08-01"
+    "label": "2018-08-01"
    },
    {
     "gmv": "837895.43",
-    "key": "2018-02-01"
+    "label": "2018-02-01"
    },
    {
     "gmv": "863265.53",
-    "key": "2018-06-01"
+    "label": "2018-06-01"
    },
    {
     "gmv": "878044.27",
-    "key": "2018-07-01"
+    "label": "2018-07-01"
    },
    {
     "gmv": "945456.29",
-    "key": "2018-01-01"
+    "label": "2018-01-01"
    },
    {
     "gmv": "981051.06",
-    "key": "2018-03-01"
+    "label": "2018-03-01"
    },
    {
     "gmv": "992871.75",
-    "key": "2018-05-01"
+    "label": "2018-05-01"
    },
    {
     "gmv": "993592.98",
-    "key": "2018-04-01"
+    "label": "2018-04-01"
    }
   ]
  },
@@ -300,23 +300,23 @@
   "rows": [
    {
     "gmv": "497970.94",
-    "key": "bed_bath_table"
+    "label": "bed_bath_table"
    },
    {
     "gmv": "486519.02",
-    "key": "watches_gifts"
+    "label": "watches_gifts"
    },
    {
     "gmv": "481142.73",
-    "key": "health_beauty"
+    "label": "health_beauty"
    },
    {
     "gmv": "447546.59",
-    "key": "sports_leisure"
+    "label": "sports_leisure"
    },
    {
     "gmv": "400490.61",
-    "key": "computers_accessories"
+    "label": "computers_accessories"
    }
   ]
  },
@@ -331,111 +331,111 @@
  "sql-07": {
   "rows": [
    {
-    "key": "AC",
+    "label": "AC",
     "late_rate": "0.04109589041095890411"
    },
    {
-    "key": "AL",
+    "label": "AL",
     "late_rate": "0.22625698324022346369"
    },
    {
-    "key": "AM",
+    "label": "AM",
     "late_rate": "0.03200000000000000000"
    },
    {
-    "key": "AP",
+    "label": "AP",
     "late_rate": "0.03389830508474576271"
    },
    {
-    "key": "BA",
+    "label": "BA",
     "late_rate": "0.13314646110721793973"
    },
    {
-    "key": "CE",
+    "label": "CE",
     "late_rate": "0.15432098765432098765"
    },
    {
-    "key": "DF",
+    "label": "DF",
     "late_rate": "0.05995475113122171946"
    },
    {
-    "key": "ES",
+    "label": "ES",
     "late_rate": "0.11575381140598531903"
    },
    {
-    "key": "GO",
+    "label": "GO",
     "late_rate": "0.06968641114982578397"
    },
    {
-    "key": "MA",
+    "label": "MA",
     "late_rate": "0.17984496124031007752"
    },
    {
-    "key": "MG",
+    "label": "MG",
     "late_rate": "0.05004003202562049640"
    },
    {
-    "key": "MS",
+    "label": "MS",
     "late_rate": "0.09076175040518638574"
    },
    {
-    "key": "MT",
+    "label": "MT",
     "late_rate": "0.06608478802992518703"
    },
    {
-    "key": "PA",
+    "label": "PA",
     "late_rate": "0.12232779097387173397"
    },
    {
-    "key": "PB",
+    "label": "PB",
     "late_rate": "0.11389521640091116173"
    },
    {
-    "key": "PE",
+    "label": "PE",
     "late_rate": "0.10284463894967177243"
    },
    {
-    "key": "PI",
+    "label": "PI",
     "late_rate": "0.15130023640661938534"
    },
    {
-    "key": "PR",
+    "label": "PR",
     "late_rate": "0.04285714285714285714"
    },
    {
-    "key": "RJ",
+    "label": "RJ",
     "late_rate": "0.13168271435121503897"
    },
    {
-    "key": "RN",
+    "label": "RN",
     "late_rate": "0.10426540284360189573"
    },
    {
-    "key": "RO",
+    "label": "RO",
     "late_rate": "0.03181818181818181818"
    },
    {
-    "key": "RR",
+    "label": "RR",
     "late_rate": "0.14285714285714285714"
    },
    {
-    "key": "RS",
+    "label": "RS",
     "late_rate": "0.06575052854122621564"
    },
    {
-    "key": "SC",
+    "label": "SC",
     "late_rate": "0.08920634920634920635"
    },
    {
-    "key": "SE",
+    "label": "SE",
     "late_rate": "0.17314487632508833922"
    },
    {
-    "key": "SP",
+    "label": "SP",
     "late_rate": "0.04135599098318016300"
    },
    {
-    "key": "TO",
+    "label": "TO",
     "late_rate": "0.10000000000000000000"
    }
   ]
@@ -451,43 +451,43 @@
  "sql-09": {
   "rows": [
    {
-    "key": "ede0c03645598cdfc63ca8237acbe73d",
+    "label": "ede0c03645598cdfc63ca8237acbe73d",
     "late_rate": "0.3256"
    },
    {
-    "key": "ad781527c93d00d89a11eecd9dcad7c1",
+    "label": "ad781527c93d00d89a11eecd9dcad7c1",
     "late_rate": "0.3158"
    },
    {
-    "key": "54965bbe3e4f07ae045b90b0b8541f52",
+    "label": "54965bbe3e4f07ae045b90b0b8541f52",
     "late_rate": "0.3099"
    },
    {
-    "key": "2a1348e9addc1af5aaa619b1a3679d6b",
+    "label": "2a1348e9addc1af5aaa619b1a3679d6b",
     "late_rate": "0.2766"
    },
    {
-    "key": "835f0f7810c76831d6c7d24c7a646d4d",
+    "label": "835f0f7810c76831d6c7d24c7a646d4d",
     "late_rate": "0.2619"
    },
    {
-    "key": "ef990a83bbea832f36ebe81376335aa8",
+    "label": "ef990a83bbea832f36ebe81376335aa8",
     "late_rate": "0.2286"
    },
    {
-    "key": "ea566164622c6b439516ab18062c42cd",
+    "label": "ea566164622c6b439516ab18062c42cd",
     "late_rate": "0.2195"
    },
    {
-    "key": "a49928bcdf77c55c6d6e05e09a9b4ca5",
+    "label": "a49928bcdf77c55c6d6e05e09a9b4ca5",
     "late_rate": "0.2188"
    },
    {
-    "key": "712e6ed8aa4aa1fa65dab41fed5737e4",
+    "label": "712e6ed8aa4aa1fa65dab41fed5737e4",
     "late_rate": "0.2078"
    },
    {
-    "key": "3fd1e727ba94cfe122d165e176ce7967",
+    "label": "3fd1e727ba94cfe122d165e176ce7967",
     "late_rate": "0.2000"
    }
   ]
@@ -517,23 +517,23 @@
  "sql-13": {
   "rows": [
    {
-    "key": "SP",
+    "label": "SP",
     "orders": 40860
    },
    {
-    "key": "RJ",
+    "label": "RJ",
     "orders": 12673
    },
    {
-    "key": "MG",
+    "label": "MG",
     "orders": 11459
    },
    {
-    "key": "RS",
+    "label": "RS",
     "orders": 5409
    },
    {
-    "key": "PR",
+    "label": "PR",
     "orders": 4973
    }
   ]
@@ -563,35 +563,35 @@
  "sql-17": {
   "rows": [
    {
-    "key": "approved",
+    "label": "approved",
     "orders": 2
    },
    {
-    "key": "canceled",
+    "label": "canceled",
     "orders": 554
    },
    {
-    "key": "created",
+    "label": "created",
     "orders": 5
    },
    {
-    "key": "delivered",
+    "label": "delivered",
     "orders": 95041
    },
    {
-    "key": "invoiced",
+    "label": "invoiced",
     "orders": 296
    },
    {
-    "key": "processing",
+    "label": "processing",
     "orders": 299
    },
    {
-    "key": "shipped",
+    "label": "shipped",
     "orders": 1093
    },
    {
-    "key": "unavailable",
+    "label": "unavailable",
     "orders": 601
    }
   ]
@@ -607,15 +607,15 @@
   "rows": [
    {
     "avg_days": "12.5167644115292234",
-    "key": "MG"
+    "label": "MG"
    },
    {
     "avg_days": "16.1198624484181568",
-    "key": "RJ"
+    "label": "RJ"
    },
    {
     "avg_days": "9.1210906883995145",
-    "key": "SP"
+    "label": "SP"
    }
   ]
  },
@@ -637,7 +637,7 @@
  "sql-22": {
   "rows": [
    {
-    "key": "SP",
+    "label": "SP",
     "late_orders": 4557
    }
   ]
@@ -645,51 +645,51 @@
  "sql-23": {
   "rows": [
    {
-    "key": "2017-01-01",
+    "label": "2017-01-01",
     "orders": "800"
    },
    {
-    "key": "2017-02-01",
+    "label": "2017-02-01",
     "orders": "1780"
    },
    {
-    "key": "2017-03-01",
+    "label": "2017-03-01",
     "orders": "2682"
    },
    {
-    "key": "2017-04-01",
+    "label": "2017-04-01",
     "orders": "2404"
    },
    {
-    "key": "2017-05-01",
+    "label": "2017-05-01",
     "orders": "3700"
    },
    {
-    "key": "2017-06-01",
+    "label": "2017-06-01",
     "orders": "3245"
    },
    {
-    "key": "2017-07-01",
+    "label": "2017-07-01",
     "orders": "4026"
    },
    {
-    "key": "2017-08-01",
+    "label": "2017-08-01",
     "orders": "4331"
    },
    {
-    "key": "2017-09-01",
+    "label": "2017-09-01",
     "orders": "4285"
    },
    {
-    "key": "2017-10-01",
+    "label": "2017-10-01",
     "orders": "4631"
    },
    {
-    "key": "2017-11-01",
+    "label": "2017-11-01",
     "orders": "7544"
    },
    {
-    "key": "2017-12-01",
+    "label": "2017-12-01",
     "orders": "5673"
    }
   ]

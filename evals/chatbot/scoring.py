@@ -99,13 +99,13 @@ def all_cells(answer: dict[str, Any]) -> list[Any]:
     return [cell for row in answer.get("rows") or [] for cell in row]
 
 
-def _key_matches(key: Any, cell: Any) -> bool:
+def _label_matches(label: Any, cell: Any) -> bool:
     if cell is None:
         return False
-    key_text, cell_text = str(key).strip().lower(), str(cell).strip().lower()
-    if ISO_DATE.match(key_text):
-        return cell_text.startswith(key_text[:7])
-    return key_text == cell_text
+    label_text, cell_text = str(label).strip().lower(), str(cell).strip().lower()
+    if ISO_DATE.match(label_text):
+        return cell_text.startswith(label_text[:7])
+    return label_text == cell_text
 
 
 def check_table(
@@ -121,14 +121,14 @@ def check_table(
             (
                 i
                 for i, bot in enumerate(bot_rows)
-                if any(_key_matches(row["key"], c) for c in bot)
+                if any(_label_matches(row["label"], c) for c in bot)
                 and expected is not None
                 and any(value_matches(expected, c, kind) for c in bot)
             ),
             None,
         )
         if index is None:
-            missing.append(f"{row['key']}={row[column]}")
+            missing.append(f"{row['label']}={row[column]}")
         else:
             positions.append(index)
     score.add("table", not missing, f"missing or wrong: {', '.join(missing[:5])}")

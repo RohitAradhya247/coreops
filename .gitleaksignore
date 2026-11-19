@@ -3,3 +3,21 @@
 #
 # Fixed, made-up JWT secret used only by the API unit tests (services/api/tests/conftest.py).
 892b15e017046948c6d2990541e733d60123aefc:services/api/tests/conftest.py:generic-api-key:12
+#
+# Phase 4, history only (2026-11-19). These lines are fixed in the current files (see the commit
+# that adds this block); the entries exist because CI scans full history and the commits below
+# are already pushed, so they can't be changed without rewriting the branch.
+# SHA-256 checksums of the embedding model's files, flagged because the file names contain
+# "token" (tokenizer.json, special_tokens_map.json). The manifest now stores {name, sha256} pairs.
+d369db66fa294eb727dbd48fb92659065fbd22df:packages/core/src/coreops_core/rag/embedding_manifest.json:generic-api-key:8
+d369db66fa294eb727dbd48fb92659065fbd22df:packages/core/src/coreops_core/rag/embedding_manifest.json:generic-api-key:9
+d369db66fa294eb727dbd48fb92659065fbd22df:packages/core/src/coreops_core/rag/embedding_manifest.json:generic-api-key:10
+# Public Olist seller ids (eval item sql-09) under a JSON field named "key". The field is now
+# "label".
+149996b2683ec274967021de83b5cac7ec2fa59e:evals/chatbot/expected_snapshot.json:generic-api-key:454
+149996b2683ec274967021de83b5cac7ec2fa59e:evals/chatbot/expected_snapshot.json:generic-api-key:462
+149996b2683ec274967021de83b5cac7ec2fa59e:evals/chatbot/expected_snapshot.json:generic-api-key:466
+149996b2683ec274967021de83b5cac7ec2fa59e:evals/chatbot/expected_snapshot.json:generic-api-key:470
+149996b2683ec274967021de83b5cac7ec2fa59e:evals/chatbot/expected_snapshot.json:generic-api-key:478
+149996b2683ec274967021de83b5cac7ec2fa59e:evals/chatbot/expected_snapshot.json:generic-api-key:482
+149996b2683ec274967021de83b5cac7ec2fa59e:evals/chatbot/expected_snapshot.json:generic-api-key:490

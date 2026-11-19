@@ -1,5 +1,6 @@
 """Document loading and chunking (plan section 4). No database, no model."""
 
+import json
 from pathlib import Path
 
 import pytest
@@ -14,6 +15,7 @@ from coreops_core.rag.embed import (
     snapshot_dir,
     verify_model_files,
 )
+from coreops_core.rag.manifest import MANIFEST_PATH
 
 DOCS = Path(__file__).resolve().parents[3] / "pipelines" / "docs"
 SAMPLE = """---
@@ -142,3 +144,23 @@ def test_model_files_are_checked_against_the_manifest(tmp_path: Path) -> None:
         verify_model_files(tmp_path, manifest)
     with pytest.raises(EmbeddingModelError, match="make rag-model"):
         verify_model_files(tmp_path / "empty", manifest)
+
+
+def test_the_manifest_round_trips_and_stores_files_as_a_list(tmp_path: Path) -> None:
+    hashes = {"tokenizer.json": "ab" * 32, "a.onnx": "cd" * 32}
+    manifest = ModelManifest("m", "repo", "rev1", hashes)
+    path = tmp_path / "manifest.json"
+    manifest.write(path)
+    assert ModelManifest.read(path) == manifest
+    # A list of {name, sha256}: no "tokenizer.json": "<hash>" line for secret scanners to flag.
+    stored = json.loads(path.read_text())["files"]
+    assert stored == [
+        {"name": "a.onnx", "sha256": "cd" * 32},
+        {"name": "tokenizer.json", "sha256": "ab" * 32},
+    ]
+
+
+def test_the_committed_manifest_reads() -> None:
+    manifest = ModelManifest.read(MANIFEST_PATH)
+    assert manifest.revision and len(manifest.files) == 5
+    assert all(len(h) == 64 for h in manifest.files.values())

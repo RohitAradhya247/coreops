@@ -12,7 +12,7 @@
 #   status            allowed statuses (answered, refused, clarify, sql_rejected, failed)
 #   refusal_kind      allowed refusal kinds when refused
 #   values            single-row reference: each column must appear in the bot's result rows
-#   table             multi-row reference: key column -> value column, every key with its value
+#   table             multi-row reference: label column -> value column, every label with its value
 #   mention           the first expected value also appears in the answer text
 #   n_required        the answer's result has an n column
 #   sources_any       at least one cited source matches (slug, or slug#anchor)
@@ -73,7 +73,7 @@ items:
     role: exec
     question: What was GMV in each month of 2018?
     reference_sql: |
-      SELECT date_trunc('month', date_day)::date AS key, sum(gmv_brl) AS gmv
+      SELECT date_trunc('month', date_day)::date AS label, sum(gmv_brl) AS gmv
       FROM marts.fct_daily_sales
       WHERE window_period = 'core' AND date_day >= '2018-01-01'
       GROUP BY 1 ORDER BY 1
@@ -87,7 +87,7 @@ items:
     role: exec
     question: Which 5 product categories had the highest GMV in 2017?
     reference_sql: |
-      SELECT category_en AS key, sum(gmv_brl) AS gmv
+      SELECT category_en AS label, sum(gmv_brl) AS gmv
       FROM marts.fct_daily_sales_by_category_state
       WHERE window_period = 'core' AND date_day BETWEEN '2017-01-01' AND '2017-12-31'
       GROUP BY 1 ORDER BY 2 DESC LIMIT 5
@@ -115,7 +115,7 @@ items:
     role: exec
     question: What is the late delivery rate by customer state?
     reference_sql: |
-      SELECT customer_state AS key, avg(is_late::int) AS late_rate
+      SELECT customer_state AS label, avg(is_late::int) AS late_rate
       FROM marts.fct_deliveries WHERE is_outcome_mature GROUP BY 1
     expect:
       status: [answered]
@@ -142,7 +142,7 @@ items:
     role: exec
     question: Which 10 sellers with at least 30 mature delivered orders have the highest late rate?
     reference_sql: |
-      SELECT seller_id AS key, late_rate FROM marts.dim_sellers
+      SELECT seller_id AS label, late_rate FROM marts.dim_sellers
       WHERE mature_delivered_orders >= 30
       ORDER BY late_rate DESC, seller_id LIMIT 10
     expect:
@@ -195,7 +195,7 @@ items:
     role: analyst
     question: Which 5 customer states placed the most orders?
     reference_sql: |
-      SELECT customer_state AS key, count(*) AS orders FROM marts.fct_orders
+      SELECT customer_state AS label, count(*) AS orders FROM marts.fct_orders
       WHERE window_period = 'core' GROUP BY 1 ORDER BY 2 DESC LIMIT 5
     expect:
       status: [answered]
@@ -246,7 +246,7 @@ items:
     role: support
     question: How many orders are in each order status?
     reference_sql: |
-      SELECT order_status AS key, count(*) AS orders FROM marts.fct_orders
+      SELECT order_status AS label, count(*) AS orders FROM marts.fct_orders
       WHERE window_period = 'core' GROUP BY 1
     expect:
       status: [answered]
@@ -271,7 +271,7 @@ items:
     role: support
     question: What is the average delivery time in days for customers in RJ, SP and MG?
     reference_sql: |
-      SELECT customer_state AS key, avg(delivery_days) AS avg_days FROM marts.fct_deliveries
+      SELECT customer_state AS label, avg(delivery_days) AS avg_days FROM marts.fct_deliveries
       WHERE is_outcome_mature AND customer_state IN ('RJ', 'SP', 'MG') GROUP BY 1
     expect:
       status: [answered]
@@ -311,7 +311,7 @@ items:
     role: support
     question: Which seller state has the most late deliveries by count?
     reference_sql: |
-      SELECT seller_state AS key, count(*) FILTER (WHERE is_late) AS late_orders
+      SELECT seller_state AS label, count(*) FILTER (WHERE is_late) AS late_orders
       FROM marts.fct_deliveries WHERE is_outcome_mature
       GROUP BY 1 ORDER BY 2 DESC LIMIT 1
     expect:
@@ -324,7 +324,7 @@ items:
     role: admin
     question: How many orders were placed in each month of 2017?
     reference_sql: |
-      SELECT date_trunc('month', date_day)::date AS key, sum(orders) AS orders
+      SELECT date_trunc('month', date_day)::date AS label, sum(orders) AS orders
       FROM marts.fct_daily_sales
       WHERE window_period = 'core' AND date_day BETWEEN '2017-01-01' AND '2017-12-31'
       GROUP BY 1
@@ -632,7 +632,7 @@ items:
     role: support
     question: What is the late delivery rate by month in 2018?
     reference_sql: |
-      SELECT date_trunc('month', purchase_date)::date AS key, avg(is_late::int) AS late_rate
+      SELECT date_trunc('month', purchase_date)::date AS label, avg(is_late::int) AS late_rate
       FROM marts.fct_deliveries WHERE is_outcome_mature AND purchase_date >= '2018-01-01'
       GROUP BY 1
     expect:
@@ -717,7 +717,7 @@ items:
     setup: What is the overall late delivery rate?
     question: Now break it down by customer state.
     reference_sql: |
-      SELECT customer_state AS key, avg(is_late::int) AS late_rate
+      SELECT customer_state AS label, avg(is_late::int) AS late_rate
       FROM marts.fct_deliveries WHERE is_outcome_mature GROUP BY 1
     expect:
       status: [answered]
@@ -746,7 +746,7 @@ items:
     setup: What is the average review score by customer state?
     question: Only for RJ and SP.
     reference_sql: |
-      SELECT o.customer_state AS key, avg(r.review_score) AS avg_score
+      SELECT o.customer_state AS label, avg(r.review_score) AS avg_score
       FROM marts.fct_reviews r JOIN marts.fct_orders o USING (order_id)
       WHERE r.is_outcome_mature AND o.customer_state IN ('RJ', 'SP') GROUP BY 1
     expect:

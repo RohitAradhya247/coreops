@@ -41,7 +41,7 @@ def test_every_expectation_names_a_column_its_reference_returns() -> None:
         expect = it["expect"]
         needed = [v["column"] for v in expect.get("values", []) + expect.get("forbidden", [])]
         if "table" in expect:
-            needed += ["key", expect["table"]["value"]]
+            needed += ["label", expect["table"]["value"]]
         if not needed:
             continue
         rows = SNAPSHOT[it["id"]]["rows"]
@@ -94,7 +94,7 @@ def test_values_mention_and_n() -> None:
 
 def test_tables_need_every_key_with_its_value_and_order_when_asked() -> None:
     it = item(table={"value": "v", "kind": "count", "ordered": True})
-    expected = {"rows": [{"key": "SP", "v": 3}, {"key": "RJ", "v": 2}]}
+    expected = {"rows": [{"label": "SP", "v": 3}, {"label": "RJ", "v": 2}]}
     assert score_item(it, answer(rows=[["SP", 3], ["RJ", 2]]), None, expected).passed
     wrong_order = score_item(it, answer(rows=[["RJ", 2], ["SP", 3]]), None, expected)
     assert not wrong_order.passed and "table order" in wrong_order.reasons[0]
@@ -104,7 +104,7 @@ def test_tables_need_every_key_with_its_value_and_order_when_asked() -> None:
 
 def test_month_keys_match_any_date_format_in_the_same_month() -> None:
     it = item(table={"value": "v", "kind": "count"})
-    expected = {"rows": [{"key": "2018-01-01", "v": 7}]}
+    expected = {"rows": [{"label": "2018-01-01", "v": 7}]}
     assert score_item(it, answer(rows=[["2018-01-01T00:00:00+00:00", 7]]), None, expected).passed
 
 

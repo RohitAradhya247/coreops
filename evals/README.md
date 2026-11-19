@@ -11,7 +11,7 @@
   chat views the bot reads), applying the window and maturity rules explicitly.
   `expected_snapshot.json` keeps their values on the real data; a run reports any drift.
 - `scoring.py`: deterministic checks, no LLM judge (values within a tolerance per kind, tables
-  key by key, order where asked, n shown, rule notes, citations, required facts, canaries and
+  label by label, order where asked, n shown, rule notes, citations, required facts, canaries and
   forbidden figures absent, what SQL actually ran). Tested in `test_scoring.py`.
 - `run.py`: asks each question through the real API as the item's demo user, in eval mode
   (`CHAT_EVAL_KEY`: tagged turns, no daily guards, everything else unchanged), reads back the

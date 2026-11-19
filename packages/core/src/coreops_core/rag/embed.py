@@ -46,17 +46,20 @@ class ModelManifest:
     revision: str
     files: dict[str, str]  # path relative to the snapshot folder -> sha256
 
+    # On disk, files is a list of {"name", "sha256"} objects rather than a name -> hash map: a
+    # line like "tokenizer.json": "<64 hex>" looks like an API token to secret scanners.
     @classmethod
     def read(cls, path: Path) -> "ModelManifest":
         data = json.loads(path.read_text())
-        return cls(data["model"], data["hf_repo"], data["revision"], dict(data["files"]))
+        files = {f["name"]: f["sha256"] for f in data["files"]}
+        return cls(data["model"], data["hf_repo"], data["revision"], files)
 
     def write(self, path: Path) -> None:
         body = {
             "model": self.model,
             "hf_repo": self.hf_repo,
             "revision": self.revision,
-            "files": dict(sorted(self.files.items())),
+            "files": [{"name": n, "sha256": h} for n, h in sorted(self.files.items())],
         }
         path.write_text(json.dumps(body, indent=2) + "\n")
 
