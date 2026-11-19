@@ -13,6 +13,7 @@ templates (templates.py).
 import time
 import uuid
 from dataclasses import dataclass, field
+from datetime import date
 from decimal import Decimal
 from typing import Any, Literal, Protocol
 
@@ -156,8 +157,13 @@ def _route_and_answer(deps: Deps, turn: Turn, question: str, rules: Rules) -> No
     if decision is None:
         return
     turn.route = str(decision["route"])
+    kind = str(decision.get("refusal_kind") or "out_of_scope")
+    if turn.route == "refuse" and kind == "out_of_window" and in_window(decision, rules):
+        # The period overlaps the core window (rules-03): answer it, with the clipping note.
+        log.info("chat_window_refusal_overridden", period=_period(decision))
+        turn.route = "sql"
     if turn.route == "refuse":
-        turn.refuse(str(decision.get("refusal_kind") or "out_of_scope"), rules)
+        turn.refuse(kind, rules)
         return
     if turn.route == "clarify":
         ask = decision.get("clarify_question") or "Could you say a little more?"
@@ -174,6 +180,30 @@ def _route_and_answer(deps: Deps, turn: Turn, question: str, rules: Rules) -> No
         turn.finish("answered", templates.no_rows(turn.filters))
         return
     write_answer(deps, turn, question)
+
+
+def _period(decision: dict[str, Any]) -> tuple[date | None, date | None]:
+    def day(key: str) -> date | None:
+        try:
+            return date.fromisoformat(str(decision.get(key) or "")[:10])
+        except ValueError:
+            return None
+
+    return day("period_start"), day("period_end")
+
+
+def in_window(decision: dict[str, Any], rules: Rules) -> bool:
+    """True when the router's period overlaps the core window, so out_of_window can't stand.
+
+    Without a period the router's refusal stands (nothing to check it against). A period that
+    overlaps only past the maturity cut still overlaps: the SQL path adds the clipping note.
+    """
+    start, end = _period(decision)
+    if start is None and end is None:
+        return False
+    starts_in_time = start is None or start <= rules.as_of_date
+    ends_in_time = end is None or end >= rules.core_window_start
+    return starts_in_time and ends_in_time
 
 
 def read_rules(conninfo: str) -> Rules:
@@ -369,12 +399,17 @@ def _documents(turn: Turn) -> tuple[list[Document], int]:
     return docs, first_chunk
 
 
+# Numbers the system itself gives the answer model (the small-sample threshold, the word limit,
+# "2 decimals"). An answer that repeats one ("n under 30 is a small sample") is grounded.
+PROMPT_CONSTANTS = known_values([], [prompts.ANSWER_SYSTEM])
+
+
 def write_answer(deps: Deps, turn: Turn, question: str) -> None:
     documents, first_chunk = _documents(turn)
     note_texts = [n.text for n in turn.notes]
     cells = [v for row in (turn.result.rows if turn.result else []) for v in row]
     # Document numbers are not in `known`: check_answer adds them only for documents it cites.
-    known = known_values(cells, [question, *note_texts])
+    known = known_values(cells, [question, *note_texts]) | PROMPT_CONSTANTS
     if turn.result is not None:
         known |= {Decimal(len(turn.result.rows))}
     messages = [Message("user", prompts.answer_user_message(question, note_texts))]

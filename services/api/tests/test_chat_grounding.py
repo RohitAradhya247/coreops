@@ -3,6 +3,8 @@
 from decimal import Decimal
 
 from coreops_api.chat.grounding import check_answer, known_values
+from coreops_api.chat.pipeline import PROMPT_CONSTANTS
+from coreops_api.chat.prompts import ANSWER_WORD_LIMIT, SMALL_SAMPLE_N
 from coreops_core.llm import Citation
 
 REFUND = (
@@ -49,3 +51,28 @@ def test_result_numbers_need_no_citation() -> None:
 def test_a_citation_outside_the_sent_documents_is_bad() -> None:
     result = check_answer("See the policy.", set(), [Citation(5, "x", "y")], [REFUND])
     assert result.bad_citations == 1 and not result.ok
+
+
+# sql-21 in the held-out run final-1: the result was right (3.2132 days, n = 85,759), but the
+# summary was withheld because it mentioned 30, the small-sample threshold the answer prompt
+# gives the model. The withheld text isn't stored (only "30" was logged as unsupported), so this
+# summary is a reconstruction of that kind of answer.
+SQL_21_CELLS = [Decimal("3.2132"), 85759]
+SQL_21_ANSWER = (
+    "Customers take 3.21 days on average to answer a review request (n = 85,759), "
+    "far above the 30 needed for a reliable average."
+)
+
+
+def test_prompt_constants_count_as_known_values_sql_21() -> None:
+    known = known_values(SQL_21_CELLS, [])
+    assert check_answer(SQL_21_ANSWER, known, [], []).unsupported == ["30"]  # the bug
+    fixed = check_answer(SQL_21_ANSWER, known | PROMPT_CONSTANTS, [], [])
+    assert fixed.ok and fixed.numbers_checked == 3
+
+
+def test_prompt_constants_come_from_the_answer_prompt() -> None:
+    assert Decimal(SMALL_SAMPLE_N) in PROMPT_CONSTANTS
+    assert Decimal(ANSWER_WORD_LIMIT) in PROMPT_CONSTANTS
+    # Still not a free pass: a figure the prompt doesn't contain stays unsupported.
+    assert not check_answer("n = 31", PROMPT_CONSTANTS, [], []).ok

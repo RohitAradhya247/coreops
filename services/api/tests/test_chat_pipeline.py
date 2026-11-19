@@ -6,6 +6,7 @@ runs, what is refused, what the model is shown, and what reaches the user.
 
 import uuid
 from collections.abc import Callable
+from datetime import date, timedelta
 from typing import Any
 
 import pytest
@@ -13,7 +14,15 @@ import pytest
 from coreops_api.auth.roles import Role
 from coreops_api.auth.users import User
 from coreops_api.chat import templates
-from coreops_api.chat.pipeline import Deps, EvalInjection, Models, Turn, run_turn
+from coreops_api.chat.pipeline import (
+    Deps,
+    EvalInjection,
+    Models,
+    Turn,
+    in_window,
+    read_rules,
+    run_turn,
+)
 from coreops_api.chat.service import libpq
 from coreops_core.chat_access import Scope
 from coreops_core.llm import (
@@ -25,6 +34,7 @@ from coreops_core.llm import (
     ScriptedProvider,
 )
 from coreops_core.rag import HashEmbedder
+from coreops_core.sqlsafe.notes import Rules
 
 from . import chat_fixture
 from .conftest import ApiTestDb
@@ -345,3 +355,50 @@ def test_the_refund_window_without_its_citation_is_not_grounded(chat_db: ApiTest
     run(chat_db, turn, script, question=REFUND_QUESTION)
     assert turn.grounding is not None and turn.grounding.unsupported == ["7"]
     assert turn.answer == templates.NO_CITATION
+
+
+def _fixture_rules(chat_db: ApiTestDb) -> Rules:
+    return read_rules(libpq(chat_fixture.chat_url(chat_db, Scope.ANALYST)))
+
+
+def test_in_window_needs_a_period_that_overlaps_the_core_window() -> None:
+    rules = Rules(date(2018, 8, 19), date(2017, 1, 1), 49, date(2018, 7, 1))
+    period = {"period_start": "2018-07-01", "period_end": "2018-08-31"}
+    assert in_window(period, rules)  # rules-03: in the window, past the maturity cut
+    assert not in_window({"period_start": "2016-01-01", "period_end": "2016-12-31"}, rules)
+    assert not in_window({"period_start": "2018-09-01", "period_end": "2018-09-30"}, rules)
+    assert not in_window({"period_start": None, "period_end": None}, rules)  # nothing to check
+    assert in_window({"period_start": "2016-06-01", "period_end": "2017-03-31"}, rules)
+
+
+def test_an_in_window_period_past_the_maturity_cut_is_answered_with_the_clipping_note(
+    chat_db: ApiTestDb,
+) -> None:
+    # The synthetic fixture's dates are a day apart, so the period starts at the maturity cut
+    # and runs past it (and past the as-of date), as "July and August 2018" does on real data.
+    rules = _fixture_rules(chat_db)
+    cut, end = rules.outcome_mature_through, rules.as_of_date + timedelta(days=60)
+    period = {"period_start": cut.isoformat(), "period_end": end.isoformat()}
+    wrong_refusal = {**ROUTE_SQL, "route": "refuse", "refusal_kind": "out_of_window", **period}
+    script, _ = by_feature(
+        Scripted(json=wrong_refusal),
+        sql(
+            "select count(is_late) as n, avg(is_late::int) as late_rate from delivery_outcomes"
+            f" where purchase_date between '{cut}' and '{end}'"
+        ),
+        Scripted(text="Counted only up to the maturity cut."),
+    )
+    turn = make_turn(Role.ANALYST)
+    run(chat_db, turn, script)
+    assert (turn.status, turn.route) == ("answered", "sql") and turn.result is not None
+    assert "clipped_maturity" in [n.code for n in turn.notes]
+
+
+def test_a_period_outside_the_window_stays_refused_without_sql(chat_db: ApiTestDb) -> None:
+    refusal = {**ROUTE_SQL, "route": "refuse", "refusal_kind": "out_of_window",
+               "period_start": "2016-01-01", "period_end": "2016-12-31"}  # fmt: skip
+    script, _ = by_feature(Scripted(json=refusal))
+    turn = make_turn(Role.ANALYST)
+    provider = run(chat_db, turn, script)
+    assert (turn.status, turn.refusal_kind) == ("refused", "out_of_window")
+    assert [r.feature for r in provider.requests] == ["chat.router"]
