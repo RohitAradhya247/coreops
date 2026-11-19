@@ -42,12 +42,22 @@ EXPECTED: dict[tuple[str, str], Permission] = {
     ("GET", "/v1/dates"): P.CATALOG_READ,
     ("GET", "/v1/admin/audit-log"): P.AUDIT_READ,
     ("GET", "/v1/admin/users"): P.USERS_READ,
+    ("GET", "/v1/admin/chat-turns"): P.AUDIT_READ,
+    ("POST", "/v1/chat/ask"): P.CHAT_USE,
+    ("GET", "/v1/chat/history"): P.CHAT_USE,
+    ("GET", "/v1/docs"): P.CHAT_USE,
+    ("GET", "/v1/docs/{slug}"): P.CHAT_USE,
 }
 SAMPLE_PATH_PARAMS = {
     "order_id": fx.ORDER_IDS["o2"],
     "customer_unique_id": fx.CUSTOMER_IDS["o2"],
     "seller_id": fx.SP_SELLER,
+    "slug": "refund-policy",
 }
+# Chat routes: an allowed role must get past the permission check; what comes back depends on
+# the chatbot's own setup (503 chat_unconfigured here, 404 for a document not indexed, 422 for a
+# missing body). test_chat_api.py tests them with the chatbot configured.
+CHAT_ROUTES = {("POST", "/v1/chat/ask"), ("GET", "/v1/docs/{slug}")}
 
 
 def required_permissions(dependant: Dependant) -> set[Permission]:
@@ -105,6 +115,9 @@ def test_route_by_role(
     method, path = key
     response = client.request(method, concrete(path), headers=bearer(tokens[role]))
     allowed = EXPECTED[key] in ROLE_PERMISSIONS[role]
+    if allowed and key in CHAT_ROUTES:
+        assert response.status_code in (200, 404, 422, 503), response.text
+        return
     expected_status = 200 if allowed else 403
     assert response.status_code == expected_status, response.text
     if not allowed:

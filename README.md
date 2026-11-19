@@ -2,7 +2,7 @@
 
 An AI operations platform for one fictional mid-size e-commerce company, built on real public data (the Olist Brazilian e-commerce dataset). One place for the company's data, dashboards, a chatbot and AI agents that handle day-to-day work.
 
-> **Status: Phase 3 (dashboards).** The data warehouse (Phase 1), an authenticated read API over it (Phase 2) and four dashboards on top of the API (Phase 3) work. There is no chatbot or agent yet. See [docs/architecture.md](docs/architecture.md) for what is planned and what is working, and [docs/phase-reports/](docs/phase-reports/) for each phase's evidence.
+> **Status: Phase 4 (chatbot).** The data warehouse (Phase 1), an authenticated read API over it (Phase 2), four dashboards (Phase 3) and the Ask CoreOps chatbot (Phase 4: questions answered from the data with the SQL shown, and from synthetic company documents with citations) work. There are no agents yet. See [docs/architecture.md](docs/architecture.md) for what is planned and what is working, and [docs/phase-reports/](docs/phase-reports/) for each phase's evidence.
 
 ## Quickstart
 
@@ -30,12 +30,12 @@ Put a Kaggle API token in `.env` (`KAGGLE_API_TOKEN`), or place `brazilian-ecomm
 
 ```bash
 make db-up           # Postgres only
-make db-roles        # coreops_dbt, coreops_app, coreops_chatbot_ro, coreops_migrator
+make db-roles        # coreops_dbt, coreops_app, coreops_migrator, three chat logins (Phase 4)
 make data-download   # fetch + verify against the committed manifest
 make data-load       # CSVs -> raw (idempotent)
 make dbt-deps        # dbt_utils
 make dbt-build       # staging -> intermediate -> marts, with tests
-make access-check    # prove the chatbot and API roles' limits (after make db-migrate)
+make access-check    # prove the chat logins' and API role's limits (after make db-migrate)
 make dq-report       # docs/phase-reports/phase-1-data-quality.md
 ```
 
@@ -67,6 +67,35 @@ docker compose -f infra/docker-compose.yml -f infra/docker-compose.e2e.yml --env
                                                       # the web app as the production build
 ```
 
+### Ask CoreOps, the chatbot (Phase 4)
+
+Set a real `ANTHROPIC_API_KEY` in `.env` (with the placeholder the API still runs and the chatbot answers "not configured"). Then:
+
+```bash
+make rag-model       # once: download the embedding model (bge-small-en-v1.5, ONNX) and check it
+make rag-index       # embed the five synthetic documents in pipelines/docs/ (again after editing them)
+make up              # or restart the api container so it reads the key
+```
+
+Open http://localhost:3001/ask as any demo user. Each role queries its own read-only database login, which can see only a `chat` schema of views with the window and maturity rules already applied, and only the columns that role may read: support never sees money, exec sees aggregates only. Every answer shows the SQL that ran, the n beside each rate, the rules applied and, for document answers, the cited passages with links to `/docs/<slug>#<section>`. Numbers in the written answer are checked against the result and the cited documents; if one doesn't match, only the table is shown. Questions and every model call (tokens, cost) are recorded in `app.chat_turns` and `app.llm_calls`. Screenshots of real answers are in [docs/phase-reports/phase-4/](docs/phase-reports/phase-4/).
+
+```bash
+make chat-parity     # the chat views give the API's numbers, as each chat login
+make eval-chatbot ARGS="--split dev --label my-run --budget-usd 2"   # costs money; needs the stack and a key
+```
+
+#### Eval results (2026-11-19, Claude Sonnet 5.5 for all three steps)
+
+68 questions (`evals/chatbot/questions.yaml`) in a dev split (48, used for tuning and the model comparison) and a held-out split (20), scored deterministically against reference SQL on the marts. Full results, failures included, are committed in `evals/chatbot/results/`; the [Phase 4 report](docs/phase-reports/phase-4.md) explains every failure.
+
+| Run | Dev (48) | Held-out (20) |
+|---|---|---|
+| Model comparison: Opus 5.5 / Opus with Haiku router / Sonnet 5.5 | 46 / 45 / 46 | — |
+| Chosen config (Sonnet 5.5), two held-out runs | — | 19, 20 |
+| After the rules-03 and grounding fixes | 45 | 18 (not fully blind: one fixed bug was found on held-out) |
+
+With 20 held-out items, 95% confidence intervals are wide (18/20 is roughly 70–97%). The eval runs cost USD 2.55 in total, about USD 0.007 per question on Sonnet 5.5.
+
 ## Repo layout
 
 ```
@@ -88,9 +117,17 @@ Next.js + TypeScript + Tailwind + shadcn/ui, FastAPI on Python 3.12, PostgreSQL 
 ## Sections to come
 
 - Architecture overview and screenshots in the README (Phase 7)
-- Eval results (Phases 4, 5)
+- Eval results for the agents (Phase 5)
 - Deployment (Phase 7)
-- Known limitations (Phase 7)
+- Full known limitations (Phase 7)
+
+## Known limitations (so far)
+
+- The chatbot's grounding check rejects a number the model derives itself (a ratio of two result columns, for example), so a correct answer can lose its summary and show only the table. Seen twice in the eval.
+- The model sometimes names an injected instruction while refusing it; the eval's word checks count that as a failure.
+- Cited passages are shown as raw document text, so markdown emphasis appears as `**…**`.
+- Retrieval quality is tuned on seven dev document questions; the documents are short (810–974 words each).
+- `CHAT_EVAL_KEY` must never be set on a deployed server (it lets eval runs skip the spend guards).
 
 ## Licensing and data credit
 

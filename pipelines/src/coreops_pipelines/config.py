@@ -18,6 +18,8 @@ class PipelineSettings(BaseSettings):
 
     # Where downloaded data lives. Outside the repo so worktree cleanup can't delete it.
     data_dir: Path = Field(default=Path("~/dev/coreops-data"))
+    # Where `make rag-model` caches the embedding model (Phase 4). Also outside the repo.
+    embedding_cache_dir: Path = Field(default=Path("~/dev/coreops-data/models"))
 
     db_host: str = "localhost"
     db_host_port: int = 5433
@@ -27,15 +29,22 @@ class PipelineSettings(BaseSettings):
     postgres_password: SecretStr
     coreops_dbt_password: SecretStr
     coreops_app_password: SecretStr
-    coreops_chatbot_password: SecretStr
     coreops_migrator_password: SecretStr
+    # The chatbot's three read-only logins (Phase 4), one per data scope.
+    coreops_chat_exec_password: SecretStr
+    coreops_chat_support_password: SecretStr
+    coreops_chat_analyst_password: SecretStr
 
     # Role names. The defaults are the real roles; only the tests set other names
     # (coreops_test_*), because roles are cluster-wide and the tests must never alter these.
     coreops_dbt_role: str = "coreops_dbt"
     coreops_app_role: str = "coreops_app"
-    coreops_chatbot_role: str = "coreops_chatbot_ro"
     coreops_migrator_role: str = "coreops_migrator"
+    coreops_chat_exec_role: str = "coreops_chat_exec"
+    coreops_chat_support_role: str = "coreops_chat_support"
+    coreops_chat_analyst_role: str = "coreops_chat_analyst"
+    # Phase 1's chatbot role, retired in Phase 4 (make db-roles drops it).
+    coreops_retired_chatbot_role: str = "coreops_chatbot_ro"
 
     # Kaggle credentials. Either the newer single token or the legacy username + key.
     kaggle_api_token: SecretStr | None = None
@@ -49,7 +58,7 @@ class PipelineSettings(BaseSettings):
     # `make db-roles` refuses .env.example placeholder passwords unless this is true (CI only).
     allow_placeholder_secrets: bool = False
 
-    @field_validator("data_dir")
+    @field_validator("data_dir", "embedding_cache_dir")
     @classmethod
     def _expand_home(cls, value: Path) -> Path:
         return value.expanduser()
@@ -84,5 +93,8 @@ class PipelineSettings(BaseSettings):
     def migrator_conninfo(self) -> str:
         return self.conninfo(self.coreops_migrator_role, self.coreops_migrator_password)
 
-    def chatbot_conninfo(self) -> str:
-        return self.conninfo(self.coreops_chatbot_role, self.coreops_chatbot_password)
+    def chat_conninfo(self, scope: str) -> str:
+        """A chat login (scope: exec, support or analyst)."""
+        role = getattr(self, f"coreops_chat_{scope}_role")
+        password = getattr(self, f"coreops_chat_{scope}_password")
+        return self.conninfo(role, password)

@@ -22,8 +22,10 @@ def make_settings(**overrides: Any) -> PipelineSettings:
         "postgres_password": "test",
         "coreops_dbt_password": "dbt-pw",
         "coreops_app_password": "app-pw",
-        "coreops_chatbot_password": "chatbot-pw",
         "coreops_migrator_password": "migrator-pw",
+        "coreops_chat_exec_password": "chat-exec-pw",
+        "coreops_chat_support_password": "chat-support-pw",
+        "coreops_chat_analyst_password": "chat-analyst-pw",
     }
     values.update(overrides)
     return PipelineSettings(_env_file=None, **values)
@@ -44,12 +46,17 @@ def settings(tmp_path: Path) -> PipelineSettings:
 TEST_ROLES: dict[str, Any] = {
     "coreops_dbt_role": TEST_ROLE_NAMES.dbt,
     "coreops_app_role": TEST_ROLE_NAMES.app,
-    "coreops_chatbot_role": TEST_ROLE_NAMES.chatbot,
     "coreops_migrator_role": TEST_ROLE_NAMES.migrator,
+    "coreops_chat_exec_role": TEST_ROLE_NAMES.chat_exec,
+    "coreops_chat_support_role": TEST_ROLE_NAMES.chat_support,
+    "coreops_chat_analyst_role": TEST_ROLE_NAMES.chat_analyst,
+    "coreops_retired_chatbot_role": TEST_ROLE_NAMES.retired_chatbot,
     "coreops_dbt_password": TEST_ROLE_PASSWORDS.dbt,
     "coreops_app_password": TEST_ROLE_PASSWORDS.app,
-    "coreops_chatbot_password": TEST_ROLE_PASSWORDS.chatbot,
     "coreops_migrator_password": TEST_ROLE_PASSWORDS.migrator,
+    "coreops_chat_exec_password": TEST_ROLE_PASSWORDS.chat_exec,
+    "coreops_chat_support_password": TEST_ROLE_PASSWORDS.chat_support,
+    "coreops_chat_analyst_password": TEST_ROLE_PASSWORDS.chat_analyst,
 }
 
 

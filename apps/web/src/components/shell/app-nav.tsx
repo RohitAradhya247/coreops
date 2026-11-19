@@ -43,31 +43,66 @@ export function AppNav({ pages, account }: AppNavProps) {
         id="app-nav-panel"
         className={`${open ? "flex" : "hidden"} flex-col gap-6 px-4 pb-4 lg:flex lg:h-[calc(100dvh-5.5rem)] lg:px-3 lg:pb-6`}
       >
-        <nav aria-label="Dashboards">
-          <ul className="flex flex-col gap-1">
-            {pages.map((page) => {
-              const current = pathname === page.path;
-              return (
-                <li key={page.id}>
-                  <Link
-                    href={hrefWithFilters(page, searchParams)}
-                    aria-current={current ? "page" : undefined}
-                    onClick={() => setOpen(false)}
-                    className={`block rounded-md px-3 py-2 text-[0.95rem] ${
-                      current
-                        ? "bg-brand-wash font-semibold text-brand-strong"
-                        : "text-ink-secondary hover:bg-brand-wash/60 hover:text-ink"
-                    }`}
-                  >
-                    {page.title}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </nav>
+        <NavGroup
+          label="Dashboards"
+          pages={pages.filter((p) => p.kind === "dashboard")}
+          pathname={pathname}
+          searchParams={searchParams}
+          onNavigate={() => setOpen(false)}
+        />
+        <NavGroup
+          label="Assistant"
+          pages={pages.filter((p) => p.kind === "assistant")}
+          pathname={pathname}
+          searchParams={searchParams}
+          onNavigate={() => setOpen(false)}
+        />
         <div className="mt-auto border-t border-rule pt-4 lg:px-3">{account}</div>
       </div>
     </div>
+  );
+}
+
+function NavGroup({
+  label,
+  pages,
+  pathname,
+  searchParams,
+  onNavigate,
+}: {
+  label: string;
+  pages: AppPage[];
+  pathname: string;
+  searchParams: URLSearchParams;
+  onNavigate: () => void;
+}) {
+  if (pages.length === 0) return null;
+  return (
+    <nav aria-label={label}>
+      <p className="px-3 pb-1 text-xs font-semibold tracking-wide text-ink-muted uppercase">
+        {label}
+      </p>
+      <ul className="flex flex-col gap-1">
+        {pages.map((page) => {
+          const current = pathname === page.path;
+          return (
+            <li key={page.id}>
+              <Link
+                href={hrefWithFilters(page, searchParams)}
+                aria-current={current ? "page" : undefined}
+                onClick={onNavigate}
+                className={`block rounded-md px-3 py-2 text-[0.95rem] ${
+                  current
+                    ? "bg-brand-wash font-semibold text-brand-strong"
+                    : "text-ink-secondary hover:bg-brand-wash/60 hover:text-ink"
+                }`}
+              >
+                {page.title}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
   );
 }

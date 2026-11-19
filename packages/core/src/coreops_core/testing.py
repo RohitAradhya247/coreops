@@ -14,11 +14,19 @@ from coreops_core.db_roles import RoleNames, RolePasswords
 TEST_ROLE_NAMES = RoleNames(
     dbt="coreops_test_dbt",
     app="coreops_test_app",
-    chatbot="coreops_test_chatbot_ro",
     migrator="coreops_test_migrator",
+    chat_exec="coreops_test_chat_exec",
+    chat_support="coreops_test_chat_support",
+    chat_analyst="coreops_test_chat_analyst",
+    retired_chatbot="coreops_test_chatbot_ro",
 )
 TEST_ROLE_PASSWORDS = RolePasswords(
-    dbt="test-dbt-pw", app="test-app-pw", chatbot="test-chatbot-pw", migrator="test-migrator-pw"
+    dbt="test-dbt-pw",
+    app="test-app-pw",
+    migrator="test-migrator-pw",
+    chat_exec="test-chat-exec-pw",
+    chat_support="test-chat-support-pw",
+    chat_analyst="test-chat-analyst-pw",
 )
 REAL_ROLE_NAMES: tuple[str, ...] = tuple(asdict(RoleNames()).values())
 
@@ -56,3 +64,30 @@ class PgServer:
     def url(self, dbname: str, user: str, password: str) -> str:
         """SQLAlchemy URL (psycopg 3) for another role on another database of this server."""
         return f"postgresql+psycopg://{user}:{password}@{self.host}:{self.port}/{dbname}"
+
+
+def catalog_view_statements(rows: int = 0) -> list[str]:
+    """CREATE OR REPLACE VIEW for every chat view, with the catalog's columns and types.
+
+    For DB tests only (run as the dbt test role): `rows` synthetic rows per view, built from
+    generate_series, so grants, the executor and the row limit can be tested without dbt.
+    """
+    from coreops_core.chat_access import CHAT_SCHEMA, VIEWS
+
+    values = {
+        "text": "'v' || g",
+        "date": "date '2018-01-01' + g",
+        "timestamp": "timestamp '2018-01-01' + g * interval '1 hour'",
+        "bigint": "g::bigint",
+        "integer": "g::integer",
+        "numeric": "g::numeric",
+        "boolean": "g % 2 = 0",
+    }
+    out: list[str] = []
+    for view in VIEWS:
+        columns = ", ".join(f"({values[c.type]})::{c.type} AS {c.name}" for c in view.columns)
+        out.append(
+            f"CREATE OR REPLACE VIEW {CHAT_SCHEMA}.{view.name} AS "
+            f"SELECT {columns} FROM generate_series(1, {int(rows)}) AS g"
+        )
+    return out

@@ -61,6 +61,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/v1/admin/chat-turns": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Chatbot questions, SQL, documents and answers, newest first */
+    get: operations["read_chat_turns_v1_admin_chat_turns_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/v1/admin/users": {
     parameters: {
       query?: never;
@@ -108,6 +125,43 @@ export interface paths {
     };
     /** The calling user and the permissions their role has */
     get: operations["me_v1_auth_me_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/chat/ask": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Ask the chatbot one question
+     * @description The answer is plain text. Rows hold money and decimals as exact strings.
+     */
+    post: operations["ask_v1_chat_ask_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/chat/history": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Your own recent questions */
+    get: operations["history_v1_chat_history_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -197,6 +251,40 @@ export interface paths {
      *     range with no mature orders gives null metrics and n = 0, never 0.
      */
     get: operations["delivery_summary_v1_deliveries_summary_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/docs": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The company documents (synthetic) */
+    get: operations["documents_v1_docs_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/docs/{slug}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** One company document, by section */
+    get: operations["document_v1_docs__slug__get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -409,6 +497,16 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    /** AskRequest */
+    AskRequest: {
+      /**
+       * Conversation Id
+       * @description Continue one of your own conversations; omit to start one.
+       */
+      conversation_id?: string | null;
+      /** Question */
+      question: string;
+    };
     /** AuditEntry */
     AuditEntry: {
       /** Client Ip */
@@ -501,6 +599,151 @@ export interface components {
       items: number;
       /** Month Start */
       month_start?: string | null;
+    };
+    /**
+     * ChatAnswer
+     * @description One answered question. `answer` is plain text: render it as text, never as HTML.
+     */
+    ChatAnswer: {
+      /** Answer */
+      answer: string;
+      /** Columns */
+      columns: components["schemas"]["ResultColumn"][];
+      /**
+       * Conversation Id
+       * Format: uuid
+       */
+      conversation_id: string;
+      /** Filters Applied */
+      filters_applied: string[];
+      /**
+       * N Columns
+       * @description Columns holding an n
+       */
+      n_columns: string[];
+      /** Refusal Kind */
+      refusal_kind: string | null;
+      /**
+       * Request Id
+       * Format: uuid
+       */
+      request_id: string;
+      /** Route */
+      route: ("sql" | "docs" | "both" | "refuse" | "clarify") | null;
+      /** Row Count */
+      row_count: number | null;
+      /**
+       * Rows
+       * @description Money and decimals as exact strings
+       */
+      rows: (string | number | boolean | null)[][];
+      /** Rules Applied */
+      rules_applied: components["schemas"]["RuleApplied"][];
+      /** Sources */
+      sources: components["schemas"]["Source"][];
+      /**
+       * Sql
+       * @description The SQL that ran, as checked
+       */
+      sql: string | null;
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: "answered" | "refused" | "clarify" | "sql_rejected" | "failed";
+      /**
+       * Test Mode
+       * @description Scripted answers (CI end-to-end only)
+       */
+      test_mode: boolean;
+      /** Truncated */
+      truncated: boolean;
+      /** Views */
+      views: string[];
+      /** Warnings */
+      warnings: string[];
+    };
+    /**
+     * ChatTurnEntry
+     * @description One chatbot question as recorded (plan section 9).
+     */
+    ChatTurnEntry: {
+      /** Answer */
+      answer: string | null;
+      /** Chunks */
+      chunks: {
+        [key: string]: unknown;
+      }[];
+      /** Citations */
+      citations: {
+        [key: string]: unknown;
+      }[];
+      /**
+       * Conversation Id
+       * Format: uuid
+       */
+      conversation_id: string;
+      /** Duration Ms */
+      duration_ms: number;
+      /** Error Code */
+      error_code: string | null;
+      /** Eval Run */
+      eval_run: string | null;
+      /** Executed Sql */
+      executed_sql: string | null;
+      /** Grounding */
+      grounding: {
+        [key: string]: unknown;
+      } | null;
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /**
+       * Occurred At
+       * Format: date-time
+       */
+      occurred_at: string;
+      /** Question */
+      question: string;
+      /** Refusal Kind */
+      refusal_kind: string | null;
+      /**
+       * Request Id
+       * Format: uuid
+       */
+      request_id: string;
+      /** Role */
+      role: string;
+      /** Route */
+      route: string | null;
+      /** Row Count */
+      row_count: number | null;
+      /** Rules Applied */
+      rules_applied: {
+        [key: string]: unknown;
+      }[];
+      /** Scope */
+      scope: string;
+      /** Sql Attempts */
+      sql_attempts: {
+        [key: string]: unknown;
+      }[];
+      /** Status */
+      status: string;
+      /** Total Cost Usd */
+      total_cost_usd: number;
+      /** User Email */
+      user_email: string;
+      /** Views Used */
+      views_used: string[];
+    };
+    /** ChatTurnPage */
+    ChatTurnPage: {
+      /** Data */
+      data: components["schemas"]["ChatTurnEntry"][];
+      page: components["schemas"]["PageInfo"];
     };
     /** CustomerRecord */
     CustomerRecord: {
@@ -659,6 +902,44 @@ export interface components {
        */
       p90_delivery_days: number | null;
     };
+    /** DocumentList */
+    DocumentList: {
+      /** Data */
+      data: components["schemas"]["DocumentSummary"][];
+    };
+    /** DocumentPage */
+    DocumentPage: {
+      /** Sections */
+      sections: components["schemas"]["DocumentSection"][];
+      /** Slug */
+      slug: string;
+      /** Synthetic */
+      synthetic: boolean;
+      /** Title */
+      title: string;
+      /** Version */
+      version: string;
+    };
+    /** DocumentSection */
+    DocumentSection: {
+      /** Anchor */
+      anchor: string;
+      /** Section */
+      section: string;
+      /** Text */
+      text: string;
+    };
+    /** DocumentSummary */
+    DocumentSummary: {
+      /** Slug */
+      slug: string;
+      /** Synthetic */
+      synthetic: boolean;
+      /** Title */
+      title: string;
+      /** Version */
+      version: string;
+    };
     /** ErrorDetail */
     ErrorDetail: {
       /** Code */
@@ -690,6 +971,32 @@ export interface components {
     };
     /** HealthResponse */
     HealthResponse: {
+      /** Status */
+      status: string;
+    };
+    /** History */
+    History: {
+      /** Data */
+      data: components["schemas"]["HistoryTurn"][];
+    };
+    /** HistoryTurn */
+    HistoryTurn: {
+      /** Answer */
+      answer: string | null;
+      /**
+       * Conversation Id
+       * Format: uuid
+       */
+      conversation_id: string;
+      /**
+       * Occurred At
+       * Format: date-time
+       */
+      occurred_at: string;
+      /** Question */
+      question: string;
+      /** Route */
+      route: string | null;
       /** Status */
       status: string;
     };
@@ -1050,7 +1357,8 @@ export interface components {
       | "customers:read"
       | "catalog:read"
       | "audit:read"
-      | "users:read";
+      | "users:read"
+      | "chat:use";
     /** ProductRecord */
     ProductRecord: {
       /** Category En */
@@ -1075,6 +1383,16 @@ export interface components {
       product_weight_g: number | null;
       /** Product Width Cm */
       product_width_cm: number | null;
+    };
+    /** ResultColumn */
+    ResultColumn: {
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind: "money" | "rate" | "count" | "date" | "number" | "text";
+      /** Name */
+      name: string;
     };
     /**
      * ReviewGroup
@@ -1165,6 +1483,13 @@ export interface components {
      * @enum {string}
      */
     Role: "exec" | "analyst" | "support" | "admin";
+    /** RuleApplied */
+    RuleApplied: {
+      /** Code */
+      code: string;
+      /** Text */
+      text: string;
+    };
     /** SalesPoint */
     SalesPoint: {
       /**
@@ -1279,6 +1604,28 @@ export interface components {
       seller_state: string | null;
       /** Seller Zip Prefix */
       seller_zip_prefix: string | null;
+    };
+    /** Source */
+    Source: {
+      /** Anchor */
+      anchor: string;
+      /**
+       * Quote
+       * @description The cited passage, or the start of the section
+       */
+      quote: string;
+      /**
+       * Section
+       * @description Heading path, e.g. 'Refund and returns policy > Timing'
+       */
+      section: string;
+      /** Slug */
+      slug: string;
+      /**
+       * Title
+       * @description Document title
+       */
+      title: string;
     };
     /** TokenResponse */
     TokenResponse: {
@@ -1461,6 +1808,69 @@ export interface operations {
       };
     };
   };
+  read_chat_turns_v1_admin_chat_turns_get: {
+    parameters: {
+      query?: {
+        limit?: number;
+        offset?: number;
+        /** @description A sortable field; prefix '-' for desc. */
+        sort?: string | null;
+        user_email?: string | null;
+        status?: string | null;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ChatTurnPage"];
+        };
+      };
+      /** @description Missing, expired or invalid token */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The role lacks the permission */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Invalid parameters */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Database or marts unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+    };
+  };
   read_users_v1_admin_users_get: {
     parameters: {
       query?: never;
@@ -1588,6 +1998,129 @@ export interface operations {
       };
       /** @description Unauthorized */
       401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+    };
+  };
+  ask_v1_chat_ask_post: {
+    parameters: {
+      query?: never;
+      header?: {
+        "X-CoreOps-Eval-Run"?: string | null;
+        "X-CoreOps-Eval-Key"?: string | null;
+        "X-CoreOps-Eval-Inject-Chunk"?: string | null;
+        "X-CoreOps-Eval-Inject-Row"?: string | null;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AskRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ChatAnswer"];
+        };
+      };
+      /** @description Missing, expired or invalid token */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The role lacks the permission */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Invalid parameters */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Database or marts unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+    };
+  };
+  history_v1_chat_history_get: {
+    parameters: {
+      query?: {
+        conversation_id?: string | null;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["History"];
+        };
+      };
+      /** @description Missing, expired or invalid token */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The role lacks the permission */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Invalid parameters */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Database or marts unavailable */
+      503: {
         headers: {
           [name: string]: unknown;
         };
@@ -2055,6 +2588,129 @@ export interface operations {
       };
       /** @description The role lacks the permission */
       403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Invalid parameters */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Database or marts unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+    };
+  };
+  documents_v1_docs_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DocumentList"];
+        };
+      };
+      /** @description Missing, expired or invalid token */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The role lacks the permission */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Invalid parameters */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Database or marts unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+    };
+  };
+  document_v1_docs__slug__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        slug: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DocumentPage"];
+        };
+      };
+      /** @description Missing, expired or invalid token */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The role lacks the permission */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No such record */
+      404: {
         headers: {
           [name: string]: unknown;
         };

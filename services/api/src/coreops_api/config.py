@@ -1,6 +1,8 @@
 """Application settings, read from environment variables (see .env.example)."""
 
+from decimal import Decimal
 from ipaddress import ip_address
+from pathlib import Path
 
 from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -33,6 +35,25 @@ class Settings(BaseSettings):
     trusted_proxies: str = ""
     allow_placeholder_secrets: bool = False
 
+    # --- Chatbot (Phase 4, docs/plans/phase-4.md) ---
+    # A blank or placeholder key leaves the chatbot off (503 chat_unconfigured); the API runs.
+    anthropic_api_key: SecretStr | None = None
+    llm_model_router: str = "claude-sonnet-5-5"
+    llm_model_sql: str = "claude-sonnet-5-5"
+    llm_model_answer: str = "claude-sonnet-5-5"
+    llm_timeout_seconds: float = Field(default=30.0, gt=0, le=120)
+    # The chat logins, one per data scope (compose builds these from COREOPS_CHAT_*_PASSWORD).
+    chat_exec_database_url: SecretStr | None = None
+    chat_support_database_url: SecretStr | None = None
+    chat_analyst_database_url: SecretStr | None = None
+    chat_daily_questions_per_user: int = Field(default=100, ge=1)
+    chat_daily_budget_usd: Decimal = Field(default=Decimal("5"), ge=0)
+    # Lets the eval runner tag its turns (skips the spend guards). Unset: eval mode is off.
+    chat_eval_key: SecretStr | None = None
+    # CI end-to-end only: fixed scripted answers instead of the Anthropic API.
+    chat_scripted_llm: bool = False
+    embedding_cache_dir: Path = Path("/models")
+
     @field_validator("jwt_secret")
     @classmethod
     def _secret_is_long_enough(cls, value: SecretStr) -> SecretStr:
@@ -55,6 +76,23 @@ class Settings(BaseSettings):
                 ip_address(item.strip())  # raises ValueError on a bad entry
         return value
 
+    @field_validator("chat_eval_key", "anthropic_api_key", mode="before")
+    @classmethod
+    def _blank_is_none(cls, value: object) -> object:
+        return None if value == "" else value
+
+    @field_validator("chat_eval_key")
+    @classmethod
+    def _eval_key_is_long(cls, value: SecretStr | None) -> SecretStr | None:
+        if value is not None and len(value.get_secret_value()) < 32:
+            raise ValueError("CHAT_EVAL_KEY must be at least 32 characters (or blank)")
+        return value
+
+    @field_validator("embedding_cache_dir")
+    @classmethod
+    def _expand_home(cls, value: Path) -> Path:
+        return value.expanduser()
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
@@ -73,3 +111,6 @@ class Settings(BaseSettings):
             },
             allow=self.allow_placeholder_secrets,
         )
+        if self.chat_scripted_llm and not self.allow_placeholder_secrets:
+            # Scripted answers exist for the CI end-to-end run only; a real server never uses them.
+            raise ValueError("CHAT_SCRIPTED_LLM=true is refused unless ALLOW_PLACEHOLDER_SECRETS")

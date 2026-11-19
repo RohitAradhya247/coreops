@@ -125,8 +125,10 @@ def test_failed_audit_write_returns_503_and_no_data(
 
 
 def test_database_refusing_the_audit_insert_returns_503(api_db: ApiTestDb) -> None:
-    """A role without INSERT on the audit log (the chatbot role) can't serve anything."""
-    url = api_db.server.url(api_db.name, TEST_ROLE_NAMES.chatbot, TEST_ROLE_PASSWORDS.chatbot)
+    """A role without INSERT on the audit log (a chat login) can't serve anything."""
+    url = api_db.server.url(
+        api_db.name, TEST_ROLE_NAMES.chat_analyst, TEST_ROLE_PASSWORDS.chat_analyst
+    )
     response = TestClient(create_app(build_settings(database_url=url))).get("/v1/auth/me")
     assert response.status_code == 503
     assert response.json()["error"]["code"] == "audit_unavailable"

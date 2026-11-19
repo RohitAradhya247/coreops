@@ -37,6 +37,13 @@ def build_settings(**overrides: Any) -> Settings:
         "database_url": UNREACHABLE_DB,
         "jwt_secret": TEST_JWT_SECRET,
         "cors_origins": "http://localhost:3001",
+        # Never pick up a real key or chat logins from the environment.
+        "anthropic_api_key": None,
+        "chat_scripted_llm": False,
+        "chat_eval_key": None,
+        "chat_exec_database_url": None,
+        "chat_support_database_url": None,
+        "chat_analyst_database_url": None,
     }
     values.update(overrides)
     return Settings(**values)
@@ -67,12 +74,17 @@ def setup_settings_for(server: PgServer, database: str, **overrides: Any) -> Set
         "postgres_password": server.password,
         "coreops_dbt_role": TEST_ROLE_NAMES.dbt,
         "coreops_app_role": TEST_ROLE_NAMES.app,
-        "coreops_chatbot_role": TEST_ROLE_NAMES.chatbot,
         "coreops_migrator_role": TEST_ROLE_NAMES.migrator,
+        "coreops_chat_exec_role": TEST_ROLE_NAMES.chat_exec,
+        "coreops_chat_support_role": TEST_ROLE_NAMES.chat_support,
+        "coreops_chat_analyst_role": TEST_ROLE_NAMES.chat_analyst,
+        "coreops_retired_chatbot_role": TEST_ROLE_NAMES.retired_chatbot,
         "coreops_dbt_password": TEST_ROLE_PASSWORDS.dbt,
         "coreops_app_password": TEST_ROLE_PASSWORDS.app,
-        "coreops_chatbot_password": TEST_ROLE_PASSWORDS.chatbot,
         "coreops_migrator_password": TEST_ROLE_PASSWORDS.migrator,
+        "coreops_chat_exec_password": TEST_ROLE_PASSWORDS.chat_exec,
+        "coreops_chat_support_password": TEST_ROLE_PASSWORDS.chat_support,
+        "coreops_chat_analyst_password": TEST_ROLE_PASSWORDS.chat_analyst,
         **TEST_DEMO_PASSWORDS,
     }
     values.update(overrides)

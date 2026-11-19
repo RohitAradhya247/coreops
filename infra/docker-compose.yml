@@ -44,7 +44,9 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       COREOPS_DBT_PASSWORD: ${COREOPS_DBT_PASSWORD:?set COREOPS_DBT_PASSWORD in .env}
       COREOPS_APP_PASSWORD: ${COREOPS_APP_PASSWORD:?set COREOPS_APP_PASSWORD in .env}
-      COREOPS_CHATBOT_PASSWORD: ${COREOPS_CHATBOT_PASSWORD:?set COREOPS_CHATBOT_PASSWORD in .env}
+      COREOPS_CHAT_EXEC_PASSWORD: ${COREOPS_CHAT_EXEC_PASSWORD:?set COREOPS_CHAT_EXEC_PASSWORD in .env}
+      COREOPS_CHAT_SUPPORT_PASSWORD: ${COREOPS_CHAT_SUPPORT_PASSWORD:?set COREOPS_CHAT_SUPPORT_PASSWORD in .env}
+      COREOPS_CHAT_ANALYST_PASSWORD: ${COREOPS_CHAT_ANALYST_PASSWORD:?set COREOPS_CHAT_ANALYST_PASSWORD in .env}
       COREOPS_MIGRATOR_PASSWORD: ${COREOPS_MIGRATOR_PASSWORD:?set COREOPS_MIGRATOR_PASSWORD in .env}
       DEMO_EXEC_PASSWORD: ${DEMO_EXEC_PASSWORD:?set DEMO_EXEC_PASSWORD in .env}
       DEMO_ANALYST_PASSWORD: ${DEMO_ANALYST_PASSWORD:?set DEMO_ANALYST_PASSWORD in .env}
@@ -75,6 +77,22 @@ services:
       # apps/web/server.mjs); the API trusts that header only from the web container's address.
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-172.31.250.10}
       ALLOW_PLACEHOLDER_SECRETS: ${ALLOW_PLACEHOLDER_SECRETS:-false}
+      # Chatbot (Phase 4). A blank or placeholder key leaves it off (503 chat_unconfigured).
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      LLM_MODEL_ROUTER: ${LLM_MODEL_ROUTER:-claude-sonnet-5-5}
+      LLM_MODEL_SQL: ${LLM_MODEL_SQL:-claude-sonnet-5-5}
+      LLM_MODEL_ANSWER: ${LLM_MODEL_ANSWER:-claude-sonnet-5-5}
+      # One read-only login per data scope; the API picks it from the user's role.
+      CHAT_EXEC_DATABASE_URL: postgresql+psycopg://coreops_chat_exec:${COREOPS_CHAT_EXEC_PASSWORD}@db:5432/${POSTGRES_DB}
+      CHAT_SUPPORT_DATABASE_URL: postgresql+psycopg://coreops_chat_support:${COREOPS_CHAT_SUPPORT_PASSWORD}@db:5432/${POSTGRES_DB}
+      CHAT_ANALYST_DATABASE_URL: postgresql+psycopg://coreops_chat_analyst:${COREOPS_CHAT_ANALYST_PASSWORD}@db:5432/${POSTGRES_DB}
+      CHAT_DAILY_QUESTIONS_PER_USER: ${CHAT_DAILY_QUESTIONS_PER_USER:-100}
+      CHAT_DAILY_BUDGET_USD: ${CHAT_DAILY_BUDGET_USD:-5}
+      CHAT_EVAL_KEY: ${CHAT_EVAL_KEY:-}
+      CHAT_SCRIPTED_LLM: ${CHAT_SCRIPTED_LLM:-false}
+      # The embedding model, downloaded on the host by `make rag-model` (read-only here).
+      EMBEDDING_CACHE_DIR: /models
+      HF_HUB_OFFLINE: "1"
     # Dev: reload on source changes (the source is mounted below).
     command:
       - uvicorn
@@ -94,6 +112,7 @@ services:
     volumes:
       - ../services/api/src:/app/services/api/src:ro
       - ../packages/core/src:/app/packages/core/src:ro
+      - ${EMBEDDING_CACHE_DIR:-~/dev/coreops-data/models}:/models:ro
     depends_on:
       setup:
         condition: service_completed_successfully

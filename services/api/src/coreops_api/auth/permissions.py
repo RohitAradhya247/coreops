@@ -2,7 +2,8 @@
 
 exec sees aggregates and sellers, never row-level customer data or review text. support works on
 orders, deliveries, reviews and customers but not on revenue. analyst sees every mart. admin sees
-everything plus the audit log and the user list.
+everything plus the audit log and the user list. Every role may use the chatbot (approved
+2026-11-15), within its own data scope.
 """
 
 from collections.abc import Mapping
@@ -23,10 +24,13 @@ class Permission(StrEnum):
     CATALOG_READ = "catalog:read"
     AUDIT_READ = "audit:read"
     USERS_READ = "users:read"
+    # Phase 4: ask the chatbot. Every role has it; what the chatbot can read is limited per role
+    # by the database (coreops_core.chat_access), not by this permission.
+    CHAT_USE = "chat:use"
 
 
 P = Permission
-_EVERY_ROLE = frozenset({P.META_READ, P.SUMMARY_READ, P.CATALOG_READ})
+_EVERY_ROLE = frozenset({P.META_READ, P.SUMMARY_READ, P.CATALOG_READ, P.CHAT_USE})
 _RECORDS = frozenset({P.ORDERS_READ, P.REVIEWS_READ, P.CUSTOMERS_READ})
 _REVENUE = frozenset({P.SALES_READ, P.SELLERS_READ})
 

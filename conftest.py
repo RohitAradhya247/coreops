@@ -26,8 +26,14 @@ FROM pg_authid a WHERE a.rolname = ANY(%s) ORDER BY a.rolname
 """
 
 RoleState = list[tuple[object, ...]]
+# The active test roles (the retired chatbot role's test name is dropped by db_roles.apply).
 TEST_ROLES_SORTED = sorted(
-    (TEST_ROLE_NAMES.dbt, TEST_ROLE_NAMES.app, TEST_ROLE_NAMES.chatbot, TEST_ROLE_NAMES.migrator)
+    (
+        TEST_ROLE_NAMES.dbt,
+        TEST_ROLE_NAMES.app,
+        TEST_ROLE_NAMES.migrator,
+        *TEST_ROLE_NAMES.chat_roles().values(),
+    )
 )
 
 

@@ -13,7 +13,7 @@ import {
 } from "./pages";
 
 /** The API's role → permission map (services/api/src/coreops_api/auth/permissions.py). */
-const EVERY: Permission[] = ["meta:read", "summary:read", "catalog:read"];
+const EVERY: Permission[] = ["meta:read", "summary:read", "catalog:read", "chat:use"];
 const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
   exec: [...EVERY, "sales:read", "sellers:read"],
   support: [...EVERY, "orders:read", "reviews:read", "customers:read"],
@@ -39,10 +39,10 @@ const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
 
 describe("pagesFor", () => {
   it.each([
-    ["exec", ["sales", "delivery", "satisfaction", "sellers"]],
-    ["analyst", ["sales", "delivery", "satisfaction", "sellers"]],
-    ["admin", ["sales", "delivery", "satisfaction", "sellers"]],
-    ["support", ["delivery", "satisfaction"]],
+    ["exec", ["sales", "delivery", "satisfaction", "sellers", "ask"]],
+    ["analyst", ["sales", "delivery", "satisfaction", "sellers", "ask"]],
+    ["admin", ["sales", "delivery", "satisfaction", "sellers", "ask"]],
+    ["support", ["delivery", "satisfaction", "ask"]],
   ] as const)("%s sees %j", (role, ids) => {
     expect(pagesFor(ROLE_PERMISSIONS[role]).map((p) => p.id)).toEqual(ids);
   });
@@ -51,6 +51,17 @@ describe("pagesFor", () => {
     expect(landingPath(ROLE_PERMISSIONS.exec)).toBe("/sales");
     expect(landingPath(ROLE_PERMISSIONS.support)).toBe("/delivery");
     expect(landingPath([])).toBeNull();
+    // Every role has the chatbot, but signing in still lands on a dashboard.
+    expect(landingPath(["chat:use"])).toBe("/ask");
+  });
+
+  it("lists the chatbot under Assistant, not under Dashboards", () => {
+    const kinds = pagesFor(ROLE_PERMISSIONS.support).map((p) => [p.id, p.kind]);
+    expect(kinds).toEqual([
+      ["delivery", "dashboard"],
+      ["satisfaction", "dashboard"],
+      ["ask", "assistant"],
+    ]);
   });
 });
 
@@ -59,6 +70,8 @@ describe("safeNext", () => {
     ["/sales", "/sales"],
     ["/sales?from=2017-01-01&state=SP", "/sales?from=2017-01-01&state=SP"],
     ["/", "/"],
+    ["/ask", "/ask"],
+    ["/docs/refund-policy", "/docs/refund-policy"],
   ])("accepts %s", (input, expected) => {
     expect(safeNext(input)).toBe(expected);
   });
@@ -70,6 +83,8 @@ describe("safeNext", () => {
     "\\\\evil.example",
     "javascript:alert(1)",
     "/admin",
+    "/docs/../admin",
+    "/docs/Refund Policy",
     "sales",
     "",
     null,

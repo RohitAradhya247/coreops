@@ -174,6 +174,7 @@ To be settled in the plan for the phase named, before that phase's code is writt
 - Azure budget alert and teardown script (Phase 7)
 - Web client addresses (Phase 7): set `WEB_TRUSTED_PROXIES` to Azure's ingress, and make the web app reachable only through that ingress (see `docs/plans/phase-3.md`, section 1)
 - Web container loopback (Phase 7): nothing else may share the web container's network namespace or loopback (no sidecars, no co-located processes), because the client-address module always trusts 127.0.0.1 and ::1 (see `docs/phase-reports/phase-3.md`)
+- Chat eval key (Phase 7): `CHAT_EVAL_KEY` must never be set on a deployed server. Leave it unset (blank) there, so eval mode, which skips the daily budget and per-user caps and accepts injected test data, is impossible; the eval runs only against a local stack
 - EDGAR User-Agent contact email, supplied by Rohit (Phase 8)
 
 ## Coding standards

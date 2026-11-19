@@ -16,13 +16,18 @@ PLACEHOLDERS: dict[str, str] = {
     "POSTGRES_PASSWORD": "change-me",
     "COREOPS_DBT_PASSWORD": "change-me-dbt",
     "COREOPS_APP_PASSWORD": "change-me-app",
-    "COREOPS_CHATBOT_PASSWORD": "change-me-chatbot",
+    "COREOPS_CHAT_EXEC_PASSWORD": "change-me-chat-exec",
+    "COREOPS_CHAT_SUPPORT_PASSWORD": "change-me-chat-support",
+    "COREOPS_CHAT_ANALYST_PASSWORD": "change-me-chat-analyst",
     "COREOPS_MIGRATOR_PASSWORD": "change-me-migrator",
     "JWT_SECRET": "change-me-to-a-random-string-of-at-least-32-bytes",
     "DEMO_EXEC_PASSWORD": "change-me-exec-demo",
     "DEMO_ANALYST_PASSWORD": "change-me-analyst-demo",
     "DEMO_SUPPORT_PASSWORD": "change-me-support-demo",
     "DEMO_ADMIN_PASSWORD": "change-me-admin-demo",
+    # Phase 4: refused by coreops_core.llm.usable_api_key even with ALLOW_PLACEHOLDER_SECRETS;
+    # it turns the chatbot off rather than stopping the API.
+    "ANTHROPIC_API_KEY": "change-me",
 }
 
 

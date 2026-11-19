@@ -7,11 +7,12 @@ from sqlalchemy import (
     Float,
     Integer,
     MetaData,
+    Numeric,
     SmallInteger,
     Table,
     Text,
 )
-from sqlalchemy.dialects.postgresql import INET, JSONB, UUID
+from sqlalchemy.dialects.postgresql import ARRAY, INET, JSONB, UUID
 
 metadata = MetaData(schema="app")
 
@@ -45,4 +46,63 @@ audit_log = Table(
     Column("duration_ms", Float, nullable=False),
     Column("client_ip", INET),
     Column("user_agent", Text),
+)
+
+# Phase 4 (migration 0002). Both append-only.
+llm_calls = Table(
+    "llm_calls",
+    metadata,
+    Column("id", Integer, primary_key=True),
+    Column("occurred_at", DateTime(timezone=True), nullable=False),
+    Column("request_id", UUID(as_uuid=True), nullable=False),
+    Column("chat_turn_id", UUID(as_uuid=True)),
+    Column("user_id", UUID(as_uuid=True)),
+    Column("role", Text),
+    Column("feature", Text, nullable=False),
+    Column("provider", Text, nullable=False),
+    Column("model_requested", Text, nullable=False),
+    Column("model_served", Text),
+    Column("input_tokens", Integer, nullable=False),
+    Column("output_tokens", Integer, nullable=False),
+    Column("cache_creation_input_tokens", Integer, nullable=False),
+    Column("cache_read_input_tokens", Integer, nullable=False),
+    Column("cost_usd", Numeric(12, 6), nullable=False),
+    Column("latency_ms", Float, nullable=False),
+    Column("status", Text, nullable=False),
+    Column("stop_reason", Text),
+    Column("attempt", SmallInteger, nullable=False),
+    Column("provider_request_id", Text),
+    Column("eval_run", Text),
+)
+
+chat_turns = Table(
+    "chat_turns",
+    metadata,
+    Column("id", UUID(as_uuid=True), primary_key=True),
+    Column("occurred_at", DateTime(timezone=True), nullable=False),
+    Column("request_id", UUID(as_uuid=True), nullable=False),
+    Column("conversation_id", UUID(as_uuid=True), nullable=False),
+    Column("user_id", UUID(as_uuid=True), nullable=False),
+    Column("user_email", Text, nullable=False),
+    Column("role", Text, nullable=False),
+    Column("scope", Text, nullable=False),
+    Column("question", Text, nullable=False),
+    Column("route", Text),
+    Column("refusal_kind", Text),
+    Column("sql_attempts", JSONB, nullable=False),
+    Column("executed_sql", Text),
+    Column("views_used", ARRAY(Text), nullable=False),
+    Column("row_count", Integer),
+    Column("truncated", Boolean),
+    Column("db_ms", Float),
+    Column("chunks", JSONB, nullable=False),
+    Column("answer", Text),
+    Column("citations", JSONB, nullable=False),
+    Column("rules_applied", JSONB, nullable=False),
+    Column("grounding", JSONB),
+    Column("status", Text, nullable=False),
+    Column("error_code", Text),
+    Column("total_cost_usd", Numeric(12, 6), nullable=False),
+    Column("duration_ms", Float, nullable=False),
+    Column("eval_run", Text),
 )

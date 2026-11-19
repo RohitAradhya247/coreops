@@ -25,8 +25,11 @@ def role_names(settings: PipelineSettings) -> db_roles.RoleNames:
     return db_roles.RoleNames(
         dbt=settings.coreops_dbt_role,
         app=settings.coreops_app_role,
-        chatbot=settings.coreops_chatbot_role,
         migrator=settings.coreops_migrator_role,
+        chat_exec=settings.coreops_chat_exec_role,
+        chat_support=settings.coreops_chat_support_role,
+        chat_analyst=settings.coreops_chat_analyst_role,
+        retired_chatbot=settings.coreops_retired_chatbot_role,
     )
 
 
@@ -34,8 +37,10 @@ def role_passwords(settings: PipelineSettings) -> db_roles.RolePasswords:
     return db_roles.RolePasswords(
         dbt=settings.coreops_dbt_password.get_secret_value(),
         app=settings.coreops_app_password.get_secret_value(),
-        chatbot=settings.coreops_chatbot_password.get_secret_value(),
         migrator=settings.coreops_migrator_password.get_secret_value(),
+        chat_exec=settings.coreops_chat_exec_password.get_secret_value(),
+        chat_support=settings.coreops_chat_support_password.get_secret_value(),
+        chat_analyst=settings.coreops_chat_analyst_password.get_secret_value(),
     )
 
 
@@ -56,8 +61,10 @@ def check_secrets(settings: PipelineSettings) -> None:
             "POSTGRES_PASSWORD": settings.postgres_password.get_secret_value(),
             "COREOPS_DBT_PASSWORD": passwords.dbt,
             "COREOPS_APP_PASSWORD": passwords.app,
-            "COREOPS_CHATBOT_PASSWORD": passwords.chatbot,
             "COREOPS_MIGRATOR_PASSWORD": passwords.migrator,
+            "COREOPS_CHAT_EXEC_PASSWORD": passwords.chat_exec,
+            "COREOPS_CHAT_SUPPORT_PASSWORD": passwords.chat_support,
+            "COREOPS_CHAT_ANALYST_PASSWORD": passwords.chat_analyst,
         },
         allow=settings.allow_placeholder_secrets,
     )
