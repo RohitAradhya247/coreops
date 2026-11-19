@@ -123,7 +123,25 @@ def sample_ids(client: TestClient, headers: dict[str, str]) -> dict[str, str]:
         "order_id": first("/v1/orders?window=all", "order_id"),
         "customer_unique_id": first("/v1/customers", "customer_unique_id"),
         "seller_id": first("/v1/sellers", "seller_id"),
+        "slug": document_slug(client, headers) or UNINDEXED_SLUG,
     }
+
+
+# CI's pipeline job migrates the rag schema but doesn't index documents (that needs the embedding
+# model), so /v1/docs can be empty there. Then /v1/docs/{slug} is checked with this slug instead,
+# which must answer 404 not_found: the route and its query still run against the real schema.
+UNINDEXED_SLUG = "no-such-document"
+
+
+def document_slug(client: TestClient, headers: dict[str, str]) -> str | None:
+    response = client.get("/v1/docs", headers=headers)
+    assert response.status_code == 200, response.text
+    docs = response.json()["data"]
+    return str(docs[0]["slug"]) if docs else None
+
+
+def expected_status(path: str) -> int:
+    return 404 if path.endswith(f"/v1/docs/{UNINDEXED_SLUG}") else 200
 
 
 @needs_db
@@ -137,4 +155,7 @@ def test_every_endpoint_answers_on_real_marts(
     ]
     for path, params in [*calls, *VARIANTS]:
         response = client.get(path, params=params, headers=headers)
-        assert response.status_code == 200, f"{path} {params}: {response.text[:300]}"
+        status = expected_status(path)
+        assert response.status_code == status, f"{path} {params}: {response.text[:300]}"
+        if status == 404:
+            assert response.json()["error"]["code"] == "not_found"
