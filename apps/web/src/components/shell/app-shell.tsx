@@ -29,13 +29,16 @@ interface AppShellProps {
 export function AppShell({ pages, account, theme, nonce, children, footer }: AppShellProps) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="flex min-h-full flex-col lg:flex-row lg:bg-[linear-gradient(to_right,var(--co-sunken)_15rem,transparent_15rem)]">
-      <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-dvh lg:w-60 lg:shrink-0 lg:flex-col lg:border-r lg:border-rule lg:bg-sunken">
-        <Link href="/" className="px-6 pt-6 pb-8 text-xl font-semibold tracking-tight text-ink">
-          CoreOps
-        </Link>
-        <div className="px-3">
-          <AppNav pages={pages} />
+    <div className="flex min-h-full flex-col lg:flex-row">
+      {/* The rail stretches to the page's full height; its content stays in view. */}
+      <aside className="hidden lg:block lg:w-60 lg:shrink-0 lg:border-r lg:border-rule lg:bg-sunken">
+        <div className="sticky top-0 flex max-h-dvh flex-col overflow-y-auto">
+          <Link href="/" className="px-6 pt-6 pb-8 text-xl font-semibold tracking-tight text-ink">
+            CoreOps
+          </Link>
+          <div className="px-3 pb-6">
+            <AppNav pages={pages} />
+          </div>
         </div>
       </aside>
 

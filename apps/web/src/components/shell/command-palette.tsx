@@ -116,14 +116,10 @@ export function CommandPalette({ pages, nonce }: CommandPaletteProps) {
     <CSPProvider nonce={nonce}>
       <Dialog.Root open={open} onOpenChange={changeOpen}>
         {/* One trigger: an icon button on phones, a search box from lg up. */}
-        <Dialog.Trigger
-          aria-label="Search pages or ask CoreOps"
-          className="inline-flex size-10 items-center justify-center gap-2 rounded-control border border-control bg-surface text-sm text-ink-muted hover:text-ink lg:h-9 lg:w-full lg:max-w-sm lg:justify-start lg:px-3"
-        >
+        <Dialog.Trigger className="inline-flex size-10 items-center justify-center gap-2 rounded-control border border-control bg-surface text-sm text-ink-muted hover:text-ink lg:h-9 lg:w-full lg:max-w-sm lg:justify-start lg:px-3">
           <Search aria-hidden className="size-4 shrink-0" />
-          <span aria-hidden className="hidden truncate lg:inline">
-            Search pages or ask CoreOps
-          </span>
+          {/* The button's name is this text: hidden visually on phones, shown from lg up. */}
+          <span className="sr-only lg:not-sr-only lg:truncate">Search pages or ask CoreOps</span>
           <kbd
             aria-hidden
             className="ml-auto hidden rounded-control border border-rule px-1.5 text-xs text-ink-muted lg:inline"

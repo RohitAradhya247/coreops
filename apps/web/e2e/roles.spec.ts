@@ -10,7 +10,8 @@ for (const role of ROLES) {
       const nav = page.getByRole("navigation", { name: "Dashboards" });
       await expect(nav.getByRole("link")).toHaveText(EXPECTED_PAGES[role]);
       // Signing in lands on the first page the role can open.
-      await expect(page).toHaveURL(new RegExp(`${PATHS[EXPECTED_PAGES[role][0]]}$`));
+      // Phase 4.5: every role lands on Overview.
+      await expect(page).toHaveURL(/\/overview$/);
 
       for (const title of EXPECTED_PAGES[role]) {
         const response = await page.goto(PATHS[title]);

@@ -18,6 +18,7 @@ export function ChatPanel({ suggestions, pages }: { suggestions: string[]; pages
   const [state, action, pending] = useActionState(ask, INITIAL);
   const input = useRef<HTMLTextAreaElement>(null);
   const form = useRef<HTMLFormElement>(null);
+  const prefill = useRef<string | null>(null);
 
   useEffect(() => {
     if (state.signIn) window.location.assign(state.signIn);
@@ -34,12 +35,18 @@ export function ChatPanel({ suggestions, pages }: { suggestions: string[]; pages
       input.current.value = text;
       input.current.focus();
     };
-    try {
-      fill(sessionStorage.getItem(ASK_PREFILL_KEY));
-      sessionStorage.removeItem(ASK_PREFILL_KEY);
-    } catch {
-      // Storage can be unavailable (private mode); the palette also sends the event below.
+    // Read once and remembered: React may run this effect twice in development, after the
+    // effect above has cleared the box.
+    if (prefill.current === null) {
+      try {
+        prefill.current = sessionStorage.getItem(ASK_PREFILL_KEY) ?? "";
+        sessionStorage.removeItem(ASK_PREFILL_KEY);
+      } catch {
+        // Storage can be unavailable (private mode); the palette also sends the event below.
+        prefill.current = "";
+      }
     }
+    fill(prefill.current);
     const onPrefill = (event: Event) => fill((event as CustomEvent<string>).detail);
     window.addEventListener(ASK_PREFILL_EVENT, onPrefill);
     return () => window.removeEventListener(ASK_PREFILL_EVENT, onPrefill);

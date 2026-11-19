@@ -32,7 +32,7 @@ export const PAGES: readonly AppPage[] = [
     summary: "The last 90 days against the 90 before, for the figures your role can see.",
     // Every role has summary:read; the page shows sales cards only with sales:read.
     permission: "summary:read",
-    filterKeys: [],
+    filterKeys: ["measure"],
   },
   {
     id: "sales",

@@ -60,7 +60,14 @@ test("keyboard: skip link, navigation and filters", async ({ page }) => {
   await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.locator("#main")).toBeFocused();
-  // Tabbing on from the content reaches the filters and the Apply button; Enter applies them.
+  // The filter form starts folded at the default filters: Tab to its summary, Enter opens it.
+  const summary = page.getByRole("region", { name: "Filters" }).locator("summary");
+  for (let i = 0; i < 25 && !(await summary.evaluate((el) => el === document.activeElement)); i++) {
+    await page.keyboard.press("Tab");
+  }
+  await expect(summary).toBeFocused();
+  await page.keyboard.press("Enter");
+  // Tabbing on reaches the filters and the Apply button; Enter applies them.
   const apply = page.getByRole("button", { name: "Apply filters" });
   const reached: string[] = [];
   for (let i = 0; i < 25 && !(await apply.evaluate((el) => el === document.activeElement)); i++) {

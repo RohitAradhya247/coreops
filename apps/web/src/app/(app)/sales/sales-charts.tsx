@@ -1,5 +1,6 @@
 import { HorizontalBarChart } from "@/components/charts/bar-chart";
 import { HeatmapChart } from "@/components/charts/heatmap-chart";
+import { StateMap, type StateDatum } from "@/components/charts/state-map";
 import { TimeSeriesChart } from "@/components/charts/line-chart";
 import { ChartFrame } from "@/components/dashboard/chart-frame";
 import { Stat, StatRow } from "@/components/dashboard/stat";
@@ -7,7 +8,7 @@ import { ChartEmpty, ChartError } from "@/components/dashboard/states";
 import type { ApiFailure } from "@/lib/api/failure";
 import { categoryFilterLabel, narrowOptions, rangeAndStateLabels } from "@/lib/dashboard";
 import type { DateRange, SalesFilters } from "@/lib/filters";
-import { formatBRL, formatCount, formatN } from "@/lib/format/numbers";
+import { formatBRL, formatCount, formatN, moneyToNumber } from "@/lib/format/numbers";
 import { fetchMonthKeyed } from "@/lib/row-cap";
 import { markPartialPeriods, partialNote } from "@/lib/summaries";
 import { chartQuery, salesByCategoryState, salesDaily, type Query } from "@/server/marts";
@@ -197,6 +198,7 @@ async function categoryStateBars(
   chartId: string,
   title: string,
   mode: "category" | "state",
+  wide = false,
 ) {
   const fetched = await salesByCategoryState(
     chartQuery<CategoryStateQuery>(chartId, categoryStateParams(view)),
@@ -214,6 +216,7 @@ async function categoryStateBars(
       requests={[fetched.request]}
       scope={result.ok ? result.data.scope : null}
       filtersApplied={labels(view)}
+      wide={wide}
       table={{
         columns: [
           { key: "name", label: mode === "category" ? "Category" : "Customer state" },
@@ -238,8 +241,8 @@ async function categoryStateBars(
   );
 }
 
-export function GmvByCategory({ view }: { view: SalesView }) {
-  return categoryStateBars(view, "sales-by-category", "GMV by category", "category");
+export function GmvByCategory({ view, wide = false }: { view: SalesView; wide?: boolean }) {
+  return categoryStateBars(view, "sales-by-category", "GMV by category", "category", wide);
 }
 
 export function GmvByState({ view }: { view: SalesView }) {
@@ -302,6 +305,57 @@ export async function CategoryMonthHeatmap({ view }: { view: SalesView }) {
           cells={heat.cells}
           kind="brl"
           description={`Heatmap of GMV for ${heat.yLabels.length} categories over ${heat.xLabels.length} months; darker is more GMV.`}
+        />
+      )}
+    </ChartFrame>
+  );
+}
+
+/** Every map says this: a big state isn't a big market. */
+export const MAP_NOTE = "Shaded by state; area doesn't reflect order volume.";
+
+/** GMV by customer state as a map, beside the ranked bars of the same rows (sales-by-state). */
+export async function GmvMap({ view }: { view: SalesView }) {
+  const chartId = "sales-map";
+  const fetched = await salesByCategoryState(
+    chartQuery<CategoryStateQuery>(chartId, categoryStateParams(view)),
+  );
+  const { result } = fetched;
+  const data: StateDatum[] = (result.ok ? result.data.data : [])
+    .filter((r) => r.customer_state)
+    .map((r) => ({
+      code: r.customer_state as string,
+      label: stateName(r),
+      value: moneyToNumber(r.gmv_brl),
+      display: formatBRL(r.gmv_brl),
+      nText: formatN(r.items, "item"),
+    }));
+  return (
+    <ChartFrame
+      chartId={chartId}
+      title="GMV by customer state on the map"
+      requests={[fetched.request]}
+      scope={result.ok ? result.data.scope : null}
+      filtersApplied={labels(view)}
+      notes={[MAP_NOTE, "The ranked bars beside this map show the same values."]}
+      table={{
+        columns: [
+          { key: "name", label: "Customer state" },
+          { key: "gmv", label: "GMV", numeric: true },
+          { key: "items", label: "Items", numeric: true },
+        ],
+        rows: data.map((d) => ({ name: d.label, gmv: d.display, items: d.nText ?? "" })),
+      }}
+    >
+      {!result.ok ? (
+        failureBlock(view, result.failure)
+      ) : data.length === 0 ? (
+        empty(view)
+      ) : (
+        <StateMap
+          data={data}
+          kind="brl"
+          description={`Map of Brazil shading ${data.length} states by GMV; darker is more GMV.`}
         />
       )}
     </ChartFrame>

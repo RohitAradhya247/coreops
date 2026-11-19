@@ -7,7 +7,7 @@ import { login, type LoginState } from "./actions";
 const INITIAL: LoginState = { error: null, email: "" };
 
 const FIELD =
-  "h-11 rounded-md border border-control bg-surface px-3 text-base text-ink aria-invalid:border-negative";
+  "h-11 rounded-control border border-control bg-surface px-3 text-base text-ink aria-invalid:border-negative";
 
 export function LoginForm({ next }: { next: string | null }) {
   const [state, action, pending] = useActionState(login, INITIAL);
@@ -50,7 +50,7 @@ export function LoginForm({ next }: { next: string | null }) {
         <p
           id="login-error"
           role="alert"
-          className="rounded-md bg-negative-wash px-4 py-3 text-negative"
+          className="rounded-control border-l-2 border-negative bg-negative-wash px-4 py-3 text-negative"
         >
           {state.error}
         </p>
@@ -58,7 +58,7 @@ export function LoginForm({ next }: { next: string | null }) {
       <button
         type="submit"
         disabled={pending}
-        className="h-11 rounded-md bg-brand font-semibold text-surface hover:bg-brand-strong disabled:opacity-70"
+        className="h-11 rounded-control bg-brand font-semibold text-on-brand hover:bg-brand-strong hover:text-surface disabled:opacity-70"
       >
         {pending ? "Signing in…" : "Sign in"}
       </button>

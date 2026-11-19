@@ -64,9 +64,30 @@ export async function signIn(page: Page, role: Role, start = "/login"): Promise<
   await page.waitForURL((url) => !url.pathname.startsWith("/login"));
 }
 
-/** Wait until every chart on the page has rendered or shown a state (no skeletons left). */
+/**
+ * Wait until every chart on the page has rendered or shown a state: no skeletons left, every
+ * ECharts figure reports data-chart-ready="true" (set on ECharts' "finished" event), and every
+ * figure's SVG has drawn marks. Fails naming the chart, so a screenshot can't catch a blank one
+ * (Phase 4.5 step 1 did: blank dark charts on Delivery).
+ */
 export async function chartsSettled(page: Page): Promise<void> {
   await expect(page.locator("[aria-busy=true]")).toHaveCount(0);
+  await expect(page.locator('[data-echart][data-chart-ready="false"]')).toHaveCount(0);
+  const blank = await page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>("[data-echart]")]
+      .filter((figure) => {
+        // Marks: filled shapes that aren't the transparent background. Axes and grid are strokes.
+        const marks = [...figure.querySelectorAll("svg path, svg rect")].filter((el) => {
+          const fill = el.getAttribute("fill");
+          return (
+            fill && fill !== "none" && fill !== "transparent" && !/^rgba?\(.*,\s*0\)$/.test(fill)
+          );
+        });
+        return marks.length < 2;
+      })
+      .map((figure) => figure.closest("[data-chart]")?.getAttribute("data-chart") ?? "unknown"),
+  );
+  expect(blank, `charts with no drawn marks: ${blank.join(", ")}`).toEqual([]);
 }
 
 /** A JWT-shaped token with the given exp; the signature is garbage, so the API refuses it. */
@@ -82,4 +103,15 @@ export function watchCsp(page: Page): string[] {
     if (/Content Security Policy|Refused to/i.test(message.text())) violations.push(message.text());
   });
   return violations;
+}
+
+/**
+ * Open the filter form (Phase 4.5 folds it into a disclosure that starts closed when every
+ * filter is at its default). Does nothing if it's already open.
+ */
+export async function openFilters(page: Page): Promise<void> {
+  const details = page.getByRole("region", { name: "Filters" }).locator("details");
+  if (!(await details.evaluate((d) => (d as HTMLDetailsElement).open))) {
+    await details.locator("summary").click();
+  }
 }

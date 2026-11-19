@@ -44,7 +44,7 @@ export function ThemeToggle({ initial }: { initial: ThemeChoice }) {
               setChoice(value);
               applyTheme(value);
             }}
-            className="peer sr-only"
+            className="absolute inset-0 m-0 cursor-pointer appearance-none opacity-0"
           />
           <Icon aria-hidden className="size-4" />
           <span className="sr-only">{label}</span>
