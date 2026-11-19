@@ -31,6 +31,10 @@ async function assertProduction(page: Page) {
 }
 
 async function shot(page: Page, name: string) {
+  // A page has painted only when its heading is there; signed-in pages also need a panel.
+  // (The first support Overview shot was blank: taken before the page had rendered.)
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  if (!name.startsWith("login")) await expect(page.locator("[data-chart]").first()).toBeVisible();
   await chartsSettled(page);
   await expect(page.locator("nextjs-portal")).toHaveCount(0);
   await page.screenshot({ path: path.join(dir!, `${name}.png`), fullPage: true });

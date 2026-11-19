@@ -355,7 +355,7 @@ export async function GmvMap({ view }: { view: SalesView }) {
         <StateMap
           data={data}
           kind="brl"
-          description={`Map of Brazil shading ${data.length} states by GMV; darker is more GMV.`}
+          description={`Map of Brazil shading ${data.length} states by GMV, on the scale in the legend; the table lists every value.`}
         />
       )}
     </ChartFrame>

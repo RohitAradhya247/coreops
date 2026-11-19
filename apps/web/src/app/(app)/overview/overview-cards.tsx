@@ -383,7 +383,7 @@ function MapWithBars({
         data={data}
         kind={kind}
         tone={tone}
-        description={`Map of Brazil shading ${data.length} states by ${what}; darker is more.`}
+        description={`Map of Brazil shading ${data.length} states by ${what}, on the scale in the legend; the table lists every value.`}
       />
       <HorizontalBarChart
         data={byValueDescending(data)}
@@ -465,6 +465,7 @@ export async function OverviewMap({
       value: r.late_rate,
       display: formatPercent(r.late_rate),
       nText: formatN(r.delivered_orders, "delivered order"),
+      nCount: r.delivered_orders,
       small: isSmallSample(r.delivered_orders),
     }));
   const notes = [MAP_NOTE];
