@@ -1,7 +1,7 @@
 ---
 title: Customer support playbook
 slug: support-playbook
-version: "1.0"
+version: "1.1"
 synthetic: true
 ---
 
@@ -78,6 +78,8 @@ Write in the language the customer wrote in. Most customers write in Portuguese;
 - Blame the customer, the seller or the carrier by name in a reply.
 
 ### Templates
+
+The templates below are English versions of the Portuguese templates agents actually send. Most replies go out in Portuguese (see Language above); the wording here is for reference and for the few customers who write in English.
 
 **Late delivery, still in transit:**
 

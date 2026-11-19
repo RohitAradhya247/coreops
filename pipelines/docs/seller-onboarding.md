@@ -1,7 +1,7 @@
 ---
 title: Seller onboarding guide
 slug: seller-onboarding
-version: "1.0"
+version: "1.1"
 synthetic: true
 ---
 
@@ -49,13 +49,15 @@ Sellers are paid **30 days after delivery** of each order, minus commission, fee
 
 ### Refunds charged to the seller
 
-When a refund is due to the seller (damaged, defective or wrong item, late handling), the refund amount and the return freight are deducted from the next payment. Refunds for a customer's change of mind are not charged to the seller.
+When a refund is due to the seller (damaged, defective or wrong item, late handling), the refund amount and the return freight are deducted from the next payment.
+
+For a customer's change of mind, the Marketplace pays the return freight, so it is never charged to the seller. The item price is still deducted from the seller's payment once the returned item has arrived back at the seller's address: the seller gets the item back and the customer gets the money back.
 
 ## Listing products
 
 ### Categories
 
-Every product must be listed in one category. The category decides where the product appears and which product rules apply. The most common categories on the Marketplace are bed, bath and table; health and beauty; sports and leisure; furniture and decor; computers and accessories; and housewares.
+Every product must be listed in one category. The category decides where the product appears and which product rules apply. The most common categories on the Marketplace are bed, bath and table; health and beauty; sports and leisure; furniture and decor; computers and accessories; housewares; and watches and gifts.
 
 ### Listing quality
 
@@ -83,21 +85,26 @@ A seller with at least **50 delivered orders**, a late rate under **8%** and an 
 
 ## Performance standards
 
-Every seller, after probation, is measured monthly on mature orders:
+Every seller, after probation, is measured on its whole record to date, not month by month. The CoreOps data measures the two delivery and review standards the way the dashboards do:
+
+- the **late rate** is the share of the seller's **mature delivered orders** in the core window that arrived after the estimated date, and its n is the number of those orders (`mature_delivered_orders`);
+- the **average review score** is the mean score of reviews on the seller's mature orders in the core window, and its n is the number of those reviews (`mature_reviews`).
+
+Mature orders are core-window orders placed long enough before the as-of date for delivery and review to have happened (see the metrics glossary). An order with items from several sellers counts in each of those sellers' figures.
 
 | Measure | Standard | Action if missed |
 |---|---|---|
+| Late rate | 10% or less, with n of at least 30 mature delivered orders | Performance review and action plan |
+| Average review score | 3.5 or more, with n of at least 30 mature reviews | Coaching call with seller success |
 | Handling time | Handed to the carrier within 2 business days of payment approval | Warning, then review |
-| Late rate | 10% or less, with at least 30 mature delivered orders | Performance review and action plan |
-| Average review score | 3.5 or more, with at least 30 reviews | Coaching call with seller success |
 | Cancellation rate | 2% or less of orders | Warning, then listing limits |
 
-Measures with fewer than 30 orders or reviews are shown but not acted on: the sample is too small.
+Handling time and cancellation rate are checked by the seller success team case by case; CoreOps does not report them per seller. A measure with n under 30 is shown but not acted on: the sample is too small.
 
 ## Support for sellers
 
 - Seller success answers seller questions within **1 business day**.
-- Each seller has a dashboard with its sales, late rate and review score, each with its n.
+- Each seller has a dashboard with its sales (core window), late rate and review score (mature orders), each with its n.
 - Disputes about a refund must be answered within **3 business days** (see the refund policy).
 
 ## Leaving the Marketplace

@@ -1,7 +1,7 @@
 ---
 title: Shipping and delivery standard operating procedure
 slug: shipping-sop
-version: "1.0"
+version: "1.1"
 synthetic: true
 ---
 
@@ -77,13 +77,13 @@ The customer reports damage under the refund policy. Operations files a claim wi
 
 ### Multi-seller orders
 
-An order can contain items from more than one seller. Each seller ships its own items, so the customer may receive several parcels on different dates. For measurement, the order is delivered when the carrier marks it delivered, and the route uses the seller of the order's first item.
+An order can contain items from more than one seller. Each seller ships its own items, so the customer may receive several parcels. For measurement, an order has one delivery date, the date the carrier marks the order delivered, and one route: from the state of the seller of the order's first item (item number 1) to the customer's state. The number of sellers in the order is kept with it, so multi-seller orders can be picked out. A seller's own late rate is different: it counts the order for every seller with an item in it (see seller delivery performance below). Only orders handed to the carrier appear in delivery measurement.
 
 ## Seller delivery performance rules
 
-- A seller's **late rate** is the share of its mature delivered orders that arrived late.
-- With at least **30 mature delivered orders**, a late rate above **10%** puts the seller under a performance review: the seller must send an action plan within 10 business days.
-- A late rate above **20%** for two consecutive months suspends the seller's new listings until the rate falls below 10%.
+- A seller's **late rate** is the share of its **mature delivered orders** in the core window that arrived after the estimated date. Its n is the number of those orders. It covers the seller's whole record to date, not a single month, and an order with items from several sellers counts for each of them.
+- With an n of at least **30 mature delivered orders**, a late rate above **10%** puts the seller under a performance review: the seller must send an action plan within 10 business days.
+- With the same n, a late rate above **20%** suspends the seller's new listings until the rate falls back to 10% or less.
 - Sellers with fewer than 30 mature delivered orders are not reviewed on late rate; the sample is too small to judge.
 
 ## Reporting
