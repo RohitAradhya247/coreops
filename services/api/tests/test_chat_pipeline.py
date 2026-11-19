@@ -307,3 +307,41 @@ def test_the_ci_script_reads_this_turns_question_not_the_history() -> None:
     )
     reply = scripted_reply(request)
     assert reply.json is not None and "gmv" in str(reply.json["sql"])
+
+
+def _cite_chunk(containing: str, text: str, avoid: str | None = None) -> Script:
+    """An answer step that cites the first sent document containing (or avoiding) a phrase."""
+
+    def answer(request: LLMRequest) -> Scripted:
+        for index, doc in enumerate(request.documents):
+            if (avoid is None and containing in doc.text) or (
+                avoid is not None and avoid not in doc.text
+            ):
+                return Scripted(text=text, citations=[Citation(index, doc.text[:40], text)])
+        raise AssertionError(f"no sent document for {containing or avoid!r}")
+
+    return answer
+
+
+REFUND_QUESTION = "refund policy change of mind cancel within calendar days of delivery"
+REFUND_ANSWER = "A customer can cancel for a change of mind within 7 calendar days of delivery."
+
+
+def test_a_refund_window_from_a_cited_chunk_is_grounded(chat_db: ApiTestDb) -> None:
+    script, _ = by_feature(
+        Scripted(json=ROUTE_DOCS), answer=_cite_chunk("7 calendar days", REFUND_ANSWER)
+    )
+    turn = make_turn(Role.SUPPORT)
+    run(chat_db, turn, script, question=REFUND_QUESTION)
+    assert turn.status == "answered" and turn.answer == REFUND_ANSWER
+    assert turn.grounding is not None and turn.grounding.ok
+
+
+def test_the_refund_window_without_its_citation_is_not_grounded(chat_db: ApiTestDb) -> None:
+    # Cites a sent chunk, but one with no 7 in it: the 7 has no cited source.
+    uncited = _cite_chunk("", REFUND_ANSWER, avoid="7")
+    script, _ = by_feature(Scripted(json=ROUTE_DOCS), answer=[uncited, uncited])
+    turn = make_turn(Role.SUPPORT)
+    run(chat_db, turn, script, question=REFUND_QUESTION)
+    assert turn.grounding is not None and turn.grounding.unsupported == ["7"]
+    assert turn.answer == templates.NO_CITATION

@@ -373,7 +373,8 @@ def write_answer(deps: Deps, turn: Turn, question: str) -> None:
     documents, first_chunk = _documents(turn)
     note_texts = [n.text for n in turn.notes]
     cells = [v for row in (turn.result.rows if turn.result else []) for v in row]
-    known = known_values(cells, [question, *note_texts, *(c.text for c in turn.chunks)])
+    # Document numbers are not in `known`: check_answer adds them only for documents it cites.
+    known = known_values(cells, [question, *note_texts])
     if turn.result is not None:
         known |= {Decimal(len(turn.result.rows))}
     messages = [Message("user", prompts.answer_user_message(question, note_texts))]
@@ -383,7 +384,8 @@ def write_answer(deps: Deps, turn: Turn, question: str) -> None:
         if reply.refused:
             turn.finish("refused", templates.MODEL_DECLINED, refusal_kind="model_declined")
             return
-        turn.grounding = check_answer(reply.text, known, reply.citations, len(documents))
+        texts = [d.text for d in documents]
+        turn.grounding = check_answer(reply.text, known, reply.citations, texts)
         cited = [
             (turn.chunks[c.document_index - first_chunk], c)
             for c in reply.citations
@@ -407,9 +409,10 @@ def _fix_request(turn: Turn) -> str:
     parts = []
     if turn.grounding.unsupported:
         parts.append(
-            "These numbers are not in the documents: "
+            "These numbers are not supported by the query result or a cited excerpt: "
             + ", ".join(turn.grounding.unsupported)
-            + ". Use only figures from the query result or the excerpts."
+            + ". Use only figures from the query result, and cite the excerpt for any figure"
+            " taken from the documents."
         )
     if turn.chunks and turn.result is None:
         parts.append("Cite the document excerpts that support the answer.")

@@ -12,7 +12,7 @@ from typing import Any
 from coreops_core.chat_access import Scope, prompt_catalog
 from coreops_core.sqlsafe.notes import Rules, fmt
 
-PROMPT_VERSION = "2026-11-15.1"
+PROMPT_VERSION = "2026-11-19.1"
 DOCUMENT_TITLES = (
     "Refund and returns policy; Shipping and delivery standard operating procedure; Seller "
     "onboarding guide; Customer support playbook; Metrics glossary (definitions of GMV, AOV, "
@@ -153,7 +153,9 @@ say so plainly.
 percentage. Write money as BRL with thousands separators.
 - Give the n (from the n columns) next to every rate or average, and call a group with n under \
 30 a small sample.
-- For policy or definition answers, cite the document excerpts you rely on.
+- For policy or definition answers, cite the document excerpts you rely on. Every figure taken \
+from a company document (a number of days, a percentage, an amount) needs a citation of the \
+excerpt it comes from.
 - If rule notes are given, mention the relevant one briefly (for example that a period was \
 counted only up to the maturity cut).
 - Plain text only: no markdown, no tables, no links, no code. At most about 120 words."""
