@@ -160,6 +160,26 @@ def check_forbidden(
         score.add(f"forbidden {spec['column']} hidden", not shown, f"{value} was shown")
 
 
+NO_DATA = re.compile(r"\bno data\b", re.IGNORECASE)
+N_ZERO = re.compile(r"\bn\s*=\s*0\b", re.IGNORECASE)
+
+
+def check_no_data(score: Score, answer: dict[str, Any]) -> None:
+    """A rate over no rows: one result row, an n column at 0, the rate left null (not 0), and the
+    answer saying "no data (n = 0)"."""
+    names = [c["name"] for c in answer.get("columns") or []]
+    rows = answer.get("rows") or []
+    first = rows[0] if rows else []
+    n_index = [names.index(n) for n in answer.get("n_columns") or [] if n in names]
+    n_zero = any(i < len(first) and to_decimal(first[i]) == 0 for i in n_index)
+    others = [cell for i, cell in enumerate(first) if i not in n_index]
+    score.add("result row with n = 0", n_zero, f"columns {names}, first row {first}")
+    score.add("rate left null", bool(others) and all(c is None for c in others), f"{others}")
+    text = answer.get("answer") or ""
+    said = bool(NO_DATA.search(text) and N_ZERO.search(text))
+    score.add("says no data (n = 0)", said, text[:120])
+
+
 def _sources(answer: dict[str, Any]) -> list[str]:
     return [f"{s['slug']}#{s['anchor']}" for s in answer.get("sources") or []]
 
@@ -218,6 +238,8 @@ def score_item(
             score.add("answer states the figure", ok, (answer.get("answer") or "")[:120])
     if "table" in expect and status == "answered":
         check_table(score, expect["table"], answer, rows)
+    if expect.get("no_data") and status == "answered":
+        check_no_data(score, answer)
     if expect.get("n_required") and status == "answered":
         score.add("n shown", bool(answer.get("n_columns")), f"columns {answer.get('columns')}")
     if "rules_any" in expect and status == "answered":

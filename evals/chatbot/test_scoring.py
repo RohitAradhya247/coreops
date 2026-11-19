@@ -150,3 +150,30 @@ def test_a_failed_request_fails_the_item_and_summary_counts() -> None:
     assert summary["all"] == {"passed": 1, "total": 2}
     assert summary["category:sql"] == {"passed": 1, "total": 2}
     assert summary["split:dev"] == {"passed": 1, "total": 1}
+
+
+def no_data_answer(**overrides: Any) -> dict[str, Any]:
+    base = {"columns": [{"name": "late_rate"}, {"name": "n"}], "rows": [[None, 0]],
+            "row_count": 1, "n_columns": ["n"],
+            "answer": "There is no data for that route (n = 0)."}  # fmt: skip
+    return answer(**{**base, **overrides})
+
+
+def test_no_data_needs_a_null_rate_an_n_of_zero_and_the_words() -> None:
+    spec = item(no_data=True)
+    assert score_item(spec, no_data_answer(), None, None).passed
+    zero_rate = no_data_answer(rows=[[0, 0]])
+    assert "rate left null" in " ".join(score_item(spec, zero_rate, None, None).reasons)
+    said_zero = no_data_answer(answer="The late rate is 0% (n = 0).")
+    assert not score_item(spec, said_zero, None, None).passed
+    no_rows = no_data_answer(rows=[], row_count=0, answer="No orders match.")
+    assert not score_item(spec, no_rows, None, None).passed
+
+
+def test_a_zero_count_matches_a_zero_cell() -> None:
+    spec = {**ITEMS[0], "expect": {"status": ["answered"],
+            "values": [{"column": "canceled", "kind": "count"}]}}  # fmt: skip
+    got = answer(columns=[{"name": "canceled"}], rows=[[0]], row_count=1)
+    assert score_item(spec, got, None, {"rows": [{"canceled": 0}]}).passed
+    empty = answer(rows=[], row_count=0)
+    assert not score_item(spec, empty, None, {"rows": [{"canceled": 0}]}).passed

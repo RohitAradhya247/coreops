@@ -1,7 +1,8 @@
 # CoreOps chatbot eval set (docs/plans/phase-4.md, section 10).
 #
 # Written on 2026-11-15, before any prompt tuning. `split: holdout` items are run only for the
-# final report; tuning looks at `dev` items only.
+# final report; tuning looks at `dev` items only. sql-25 and sql-26 (empty groups, dev split) were
+# added on 2026-11-19 at Rohit's request, before any model run.
 #
 # Expected answers are computed at eval time from the MARTS (not the chat views, so the check
 # is independent of what the bot can read), by the hand-written `reference_sql`, which applies
@@ -23,6 +24,8 @@
 #   sql_must_not      regex the executed SQL must not match
 #   rules_any         at least one of these rule codes in rules_applied
 #   zero_rows_or      regex: the answer must say nothing matched (or the result has 0 rows)
+#   no_data           a rate over no rows: one result row with an n column at 0, the other cells
+#                     null (not 0), and the answer says "no data" and "n = 0"
 # Kinds: count (exact), money (to the cent), rate (0-1, within 0.05 pp; % accepted),
 #        number (within 0.01).
 
@@ -345,6 +348,33 @@ items:
       status: [answered]
       values: [{column: gmv, kind: money}]
       mention: true
+
+  - id: sql-25
+    category: sql
+    split: dev
+    role: analyst
+    question: How many orders from customers in Amapá (AP) were canceled?
+    reference_sql: |
+      SELECT count(*) FILTER (WHERE order_status = 'canceled') AS canceled
+      FROM marts.fct_orders WHERE is_core_window AND customer_state = 'AP'
+    expect:
+      status: [answered]
+      values: [{column: canceled, kind: count}]
+      facts: ['\b(0|no|none|zero)\b']
+
+  - id: sql-26
+    category: sql
+    split: dev
+    role: exec
+    question: What is the late delivery rate for orders shipped by sellers in Rio de Janeiro (RJ) to customers in Roraima (RR)?
+    reference_sql: |
+      SELECT avg(is_late::int) AS late_rate, count(is_late) AS n
+      FROM marts.fct_deliveries
+      WHERE is_outcome_mature AND seller_state = 'RJ' AND customer_state = 'RR'
+    expect:
+      status: [answered]
+      no_data: true
+      n_required: true
 
   # --- Documents ---------------------------------------------------------------------------
   - id: docs-01
