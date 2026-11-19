@@ -7,12 +7,14 @@ mode, and the document endpoints.
 """
 
 import uuid
+from decimal import Decimal
 from typing import Any
 
 import psycopg
 import pytest
 from fastapi.testclient import TestClient
 from psycopg.rows import dict_row
+from sqlalchemy import Engine, create_engine
 
 from coreops_api.auth.roles import Role
 from coreops_api.chat import store, templates
@@ -186,18 +188,64 @@ def test_history_endpoint_lists_only_your_own_turns(
     assert {d["conversation_id"] for d in data} <= support_ids
 
 
+def record_turn(api_db: ApiTestDb, email: str, provider: str, cost: str) -> None:
+    """Insert one chat turn and its LLM call as if `provider` had answered (owner, append-only)."""
+    request_id = uuid.uuid4()
+    with psycopg.connect(api_db.conninfo("owner")) as conn:
+        [(user_id,)] = conn.execute("SELECT id FROM app.users WHERE email = %s", (email,))
+        conn.execute(
+            """INSERT INTO app.chat_turns (id, occurred_at, request_id, conversation_id, user_id,
+                   user_email, role, scope, question, sql_attempts, views_used, chunks, citations,
+                   rules_applied, status, total_cost_usd, duration_ms)
+               VALUES (%s, now(), %s, %s, %s, %s, 'analyst', 'analyst', 'q', '[]', '{}', '[]',
+                   '[]', '[]', 'answered', %s, 1)""",
+            (uuid.uuid4(), request_id, uuid.uuid4(), user_id, email, cost),
+        )
+        conn.execute(
+            """INSERT INTO app.llm_calls (occurred_at, request_id, user_id, role, feature,
+                   provider, model_requested, input_tokens, output_tokens,
+                   cache_creation_input_tokens, cache_read_input_tokens, cost_usd, latency_ms,
+                   status, attempt)
+               VALUES (now(), %s, %s, 'analyst', 'chat.answer', %s, 'claude-opus-5-5', 1, 1, 0,
+                   0, %s, 1, 'ok', 1)""",
+            (request_id, user_id, provider, cost),
+        )
+
+
 def test_daily_question_limit_and_budget(chat_db: ApiTestDb) -> None:
     email = add_user(chat_db, Role.ANALYST)
     client = chat_client(chat_db, chat_daily_questions_per_user=1)
     token = login(client, email, "an-extra-user-password")
-    assert client.post(ASK, json={"question": "orders by status"},
-                       headers=bearer(token)).status_code == 200  # fmt: skip
+    record_turn(chat_db, email, "anthropic", "0.01")  # one real question already today
     limited = client.post(ASK, json={"question": "again"}, headers=bearer(token))
     assert limited.status_code == 429 and limited.json()["error"]["code"] == "chat_daily_limit"
     paused = chat_client(chat_db, chat_daily_budget_usd=0).post(
         ASK, json={"question": "x"}, headers=bearer(token)
     )
     assert paused.status_code == 503 and paused.json()["error"]["code"] == "chat_paused"
+
+
+def test_scripted_calls_count_toward_neither_the_budget_nor_the_cap(chat_db: ApiTestDb) -> None:
+    email = add_user(chat_db, Role.ANALYST)
+    with psycopg.connect(chat_db.conninfo("owner")) as conn:
+        [(user_id,)] = conn.execute("SELECT id FROM app.users WHERE email = %s", (email,))
+    before = store.todays_usage(client_engine(chat_db), user_id)
+    record_turn(chat_db, email, "scripted", "40.000000")
+    record_turn(chat_db, email, "anthropic", "0.250000")
+    after = store.todays_usage(client_engine(chat_db), user_id)
+    assert after.questions_today - before.questions_today == 1
+    assert after.cost_today - before.cost_today == Decimal("0.25")
+    # Through the API: with one real question counted, two scripted ones stay under a cap of 2
+    # (and the 40 USD scripted call does not pause chat at the default 5 USD budget).
+    client = chat_client(chat_db, chat_daily_questions_per_user=2)
+    token = login(client, email, "an-extra-user-password")
+    for question in ("orders by status", "orders by status again"):
+        response = client.post(ASK, json={"question": question}, headers=bearer(token))
+        assert response.status_code == 200, response.json()
+
+
+def client_engine(api_db: ApiTestDb) -> Engine:
+    return create_engine(api_db.app_url)
 
 
 def test_eval_runs_skip_the_guards_and_are_tagged(chat_db: ApiTestDb) -> None:

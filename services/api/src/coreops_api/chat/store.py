@@ -11,7 +11,7 @@ from decimal import Decimal
 from typing import Any
 
 import structlog
-from sqlalchemy import Engine, func, insert, select
+from sqlalchemy import Engine, exists, func, insert, select
 
 from coreops_api.app_tables import chat_turns, llm_calls
 from coreops_api.errors import ApiError
@@ -103,20 +103,35 @@ class Usage:
     cost_today: Decimal
 
 
+SCRIPTED_PROVIDER = "scripted"
+
+
 def todays_usage(engine: Engine, user_id: uuid.UUID) -> Usage:
-    """Today's (UTC) questions by this user and LLM cost by everyone, eval runs excluded."""
+    """Today's (UTC) questions by this user and LLM cost by everyone.
+
+    Left out of both: eval runs (approval item 6) and scripted-model calls, whose token counts
+    and costs are made up by the test provider and must not use up the real budget or caps. A
+    turn counts as scripted when any of its LLM calls was answered by the scripted provider.
+    """
     start = datetime.combine(datetime.now(UTC).date(), time.min, tzinfo=UTC)
+    scripted_turn = exists().where(
+        llm_calls.c.request_id == chat_turns.c.request_id,
+        llm_calls.c.provider == SCRIPTED_PROVIDER,
+    )
     with engine.connect() as conn:
         questions = conn.execute(
             select(func.count()).where(
                 chat_turns.c.user_id == user_id,
                 chat_turns.c.occurred_at >= start,
                 chat_turns.c.eval_run.is_(None),
+                ~scripted_turn,
             )
         ).scalar_one()
         cost = conn.execute(
             select(func.coalesce(func.sum(llm_calls.c.cost_usd), 0)).where(
-                llm_calls.c.occurred_at >= start, llm_calls.c.eval_run.is_(None)
+                llm_calls.c.occurred_at >= start,
+                llm_calls.c.eval_run.is_(None),
+                llm_calls.c.provider != SCRIPTED_PROVIDER,
             )
         ).scalar_one()
     return Usage(int(questions), Decimal(cost))
