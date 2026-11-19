@@ -12,7 +12,7 @@ from typing import Any
 from coreops_core.chat_access import Scope, prompt_catalog
 from coreops_core.sqlsafe.notes import Rules, fmt
 
-PROMPT_VERSION = "2026-11-19.1"
+PROMPT_VERSION = "2026-11-19.2"
 DOCUMENT_TITLES = (
     "Refund and returns policy; Shipping and delivery standard operating procedure; Seller "
     "onboarding guide; Customer support playbook; Metrics glossary (definitions of GMV, AOV, "
@@ -115,6 +115,11 @@ chat.meta_as_of.as_of_date. Resolve relative dates against it.
 - Late rate over order rows: avg(is_late::int) with n = count(is_late). From delivery_daily: \
 sum(late_orders)::numeric / nullif(sum(late_known), 0) with n = sum(late_known).
 - AOV = sum(gmv_brl) / sum(gmv_orders) with n = sum(gmv_orders); never average daily values.
+- Empty groups: counts, and sums of counts (orders, late_orders, reviews, n), use \
+coalesce(..., 0), so a group with no matching rows shows 0. Rates and averages over no rows stay \
+null (never coalesce them): there is no data, and their n is 0.
+- For a figure about one group (one state, one route, one category), filter with WHERE and \
+don't GROUP BY, so the query returns one row even when nothing matches.
 - Money columns are BRL. Round rates and averages to 4 decimals and money to 2.
 - Order results usefully and LIMIT lists to 50 rows unless the user asks for more.
 - Category names are English (category_en); states are two-letter UF codes.
@@ -153,6 +158,8 @@ say so plainly.
 percentage. Write money as BRL with thousands separators.
 - Give the n (from the n columns) next to every rate or average, and call a group with n under \
 30 a small sample.
+- A rate or average that is empty (null) with n = 0 has no data: write "no data (n = 0)", never \
+0 or 0%. A count of 0 is a real 0: say so.
 - For policy or definition answers, cite the document excerpts you rely on. Every figure taken \
 from a company document (a number of days, a percentage, an amount) needs a citation of the \
 excerpt it comes from.
