@@ -1,8 +1,10 @@
+import { cookies, headers } from "next/headers";
 import type { ReactNode } from "react";
 
-import { AppNav } from "@/components/shell/app-nav";
+import { AppShell } from "@/components/shell/app-shell";
 import { SessionTimer } from "@/components/shell/session-timer";
 import { pagesFor } from "@/lib/pages";
+import { THEME_COOKIE, parseThemeChoice } from "@/lib/theme/tokens";
 import { getSession } from "@/server/auth";
 
 import { logout } from "./actions";
@@ -14,18 +16,27 @@ const ROLE_LABELS: Record<string, string> = {
   admin: "Admin",
 };
 
-/** Signed-in shell. Navigation shows only the pages this role can open. */
+/** Signed-in shell. Navigation and the Cmd+K palette show only the pages this role can open. */
 export default async function AppLayout({ children }: { children: ReactNode }) {
-  const session = await getSession();
+  const [session, headerList, cookieStore] = await Promise.all([
+    getSession(),
+    headers(),
+    cookies(),
+  ]);
+  const role = ROLE_LABELS[session.me.role] ?? session.me.role;
   const account = (
-    <div className="flex flex-col gap-2 text-sm">
-      <p className="break-all text-ink">{session.me.email}</p>
-      <p className="text-ink-muted">{ROLE_LABELS[session.me.role] ?? session.me.role}</p>
-      <SessionTimer expiresAt={session.expiresAt} />
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+      <div className="flex flex-col leading-tight lg:items-end">
+        <p className="break-all text-ink">{session.me.email}</p>
+        <div className="flex flex-wrap gap-x-2 text-ink-muted">
+          <span>{role}</span>
+          <SessionTimer expiresAt={session.expiresAt} />
+        </div>
+      </div>
       <form action={logout}>
         <button
           type="submit"
-          className="mt-1 rounded-md border border-control px-3 py-1.5 text-ink hover:bg-brand-wash"
+          className="h-9 rounded-control border border-control px-3 whitespace-nowrap text-ink hover:bg-brand-wash"
         >
           Sign out
         </button>
@@ -33,20 +44,14 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     </div>
   );
   return (
-    <div className="flex min-h-full flex-col lg:flex-row">
-      <AppNav pages={pagesFor(session.me.permissions)} account={account} />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <main
-          id="main"
-          tabIndex={-1}
-          className="mx-auto w-full max-w-[1240px] flex-1 px-4 py-6 sm:px-6 lg:px-10 lg:py-10"
-        >
-          {children}
-        </main>
-        <footer className="mx-auto w-full max-w-[1240px] px-4 pb-6 text-xs text-ink-muted sm:px-6 lg:px-10">
-          Data: Olist Brazilian E-Commerce Public Dataset, CC BY-NC-SA 4.0.
-        </footer>
-      </div>
-    </div>
+    <AppShell
+      pages={pagesFor(session.me.permissions)}
+      account={account}
+      theme={parseThemeChoice(cookieStore.get(THEME_COOKIE)?.value)}
+      nonce={headerList.get("x-nonce") ?? undefined}
+      footer="Data: Olist Brazilian E-Commerce Public Dataset, CC BY-NC-SA 4.0."
+    >
+      {children}
+    </AppShell>
   );
 }

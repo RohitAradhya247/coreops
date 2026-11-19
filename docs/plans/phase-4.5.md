@@ -92,7 +92,7 @@ Step 1 left five defects that this plan must fix and guard against:
 - Before and after, both from production builds on the real marts: before from `main`, after from the branch, for sign-in, Overview (after only), the four dashboards, Ask, a doc page, 403, empty, error and session-expired states, at 1280 and 360, after in light and dark, into `docs/phase-reports/phase-4.5/`. I view every one before writing the report, and the automated checks above must pass on the run that produced them.
 
 ## Decided with Rohit (2026-11-19)
-- Map shapes: Natural Earth admin-1 (public domain), simplified with `mapshaper` (MIT, dev dependency). Approving this plan approves downloading `ne_10m_admin_1_states_provinces.zip` (roughly 15 MB) from naturalearthdata.com once, into a scratch folder outside the repo; only the simplified Brazil file is committed.
+- Map shapes: Natural Earth admin-1 (public domain), simplified with `mapshaper` (dev dependency; its licence is MPL-2.0, not MIT as first written here, and it is a build-time tool only, never shipped). Approving this plan approves downloading `ne_10m_admin_1_states_provinces.zip` (roughly 15 MB) from naturalearthdata.com once, into a scratch folder outside the repo; only the simplified Brazil file is committed.
 - Overview periods: 90 days vs the 90 days before.
 
 ## Verification

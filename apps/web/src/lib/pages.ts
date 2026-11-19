@@ -5,12 +5,15 @@
 
 import type { Permission } from "@/lib/api/types";
 
-export type PageId = "sales" | "delivery" | "satisfaction" | "sellers" | "ask";
+export type PageId = "overview" | "sales" | "delivery" | "satisfaction" | "sellers" | "ask";
 
 export interface AppPage {
   id: PageId;
-  /** Dashboards are listed under "Dashboards"; the chatbot under "Assistant" (Phase 4). */
-  kind: "dashboard" | "assistant";
+  /**
+   * "home" is the Overview landing page (Phase 4.5), listed on its own; dashboards under
+   * "Dashboards"; the chatbot under "Assistant" (Phase 4).
+   */
+  kind: "home" | "dashboard" | "assistant";
   path: `/${string}`;
   title: string;
   /** One line under the title. */
@@ -21,6 +24,16 @@ export interface AppPage {
 }
 
 export const PAGES: readonly AppPage[] = [
+  {
+    id: "overview",
+    kind: "home",
+    path: "/overview",
+    title: "Overview",
+    summary: "The last 90 days against the 90 before, for the figures your role can see.",
+    // Every role has summary:read; the page shows sales cards only with sales:read.
+    permission: "summary:read",
+    filterKeys: [],
+  },
   {
     id: "sales",
     kind: "dashboard",
@@ -87,10 +100,13 @@ export function pagesFor(permissions: readonly string[]): AppPage[] {
   return PAGES.filter((p) => permissions.includes(p.permission));
 }
 
-/** Where to send someone after sign-in, or when they open `/`: their first dashboard. */
+/** Where to send someone after sign-in, or when they open `/`: Overview, else their first page. */
 export function landingPath(permissions: readonly string[]): string | null {
   const pages = pagesFor(permissions);
-  return (pages.find((p) => p.kind === "dashboard") ?? pages[0])?.path ?? null;
+  return (
+    (pages.find((p) => p.kind === "home") ?? pages.find((p) => p.kind === "dashboard") ?? pages[0])
+      ?.path ?? null
+  );
 }
 
 /**

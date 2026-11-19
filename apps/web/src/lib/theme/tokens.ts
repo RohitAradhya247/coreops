@@ -52,6 +52,8 @@ export interface ColorTokens {
   /** Contour lines on the sign-in page: decoration only, never text or data. */
   contour: string;
   contourStrong: string;
+  /** Behind a modal dialog (8-digit hex: colour and opacity). */
+  scrim: string;
 }
 
 export const LIGHT: ColorTokens = {
@@ -77,6 +79,7 @@ export const LIGHT: ColorTokens = {
   heroInkMuted: "#A9C0D2",
   contour: "#3F7FB3",
   contourStrong: "#C79A3A",
+  scrim: "#0F253773",
 };
 
 export const DARK: ColorTokens = {
@@ -102,6 +105,7 @@ export const DARK: ColorTokens = {
   heroInkMuted: "#9AB3C6",
   contour: "#2F6E9E",
   contourStrong: "#8A6A22",
+  scrim: "#000000A6",
 };
 
 /**

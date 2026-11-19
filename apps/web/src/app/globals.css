@@ -38,6 +38,7 @@
   --color-hero-ink-muted: var(--co-hero-ink-muted);
   --color-contour: var(--co-contour);
   --color-contour-strong: var(--co-contour-strong);
+  --color-scrim: var(--co-scrim);
   /* Type scale, radius, elevation and motion from tokens.ts. */
   --text-xs: var(--co-text-xs);
   --text-xs--line-height: var(--co-leading-xs);

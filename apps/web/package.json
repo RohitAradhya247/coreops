@@ -45,6 +45,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "jsdom": "31.0.0",
+    "mapshaper": "0.8.5",
     "openapi-typescript": "7.13.0",
     "prettier": "3.10.0",
     "tailwindcss": "4.3.3",
