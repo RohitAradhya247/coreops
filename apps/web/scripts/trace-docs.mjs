@@ -13,6 +13,7 @@ const registry = JSON.parse(readFileSync(path.join(here, "../src/lib/trace/chart
 const out = path.join(here, "../../../docs/dashboards/traceability.md");
 
 const PAGES = {
+  overview: "Overview (/overview)",
   sales: "Sales overview (/sales)",
   delivery: "Delivery performance (/delivery)",
   satisfaction: "Customer satisfaction (/satisfaction)",
@@ -36,6 +37,7 @@ const lines = [
   "- Sales figures use the core window (`window=core`). Delivery and review figures count mature orders only; the API clips the range to `outcome_mature_through` and reports the effective range in `scope`.",
   "- Money is exact: decimal strings from the API, added as integer cents in the browser, never as floats.",
   "- Every rate and average comes from the API, except the Sales headline average order value, which the browser computes over the whole range. The only arithmetic in the browser is listed per chart under *Computed in the web app*.",
+  "- Overview compares two periods of 90 days: sales cards end on the as-of date, delivery and review cards on the maturity cut-off (`outcome_mature_through`), each against the 90 days before. The API is called once per period; rates and averages are the API's own figures for each period, and the browser only subtracts them. `make trace-check` resolves the same periods from `marts.meta_as_of` and checks each one.",
   "- Rounding: money is divided in integer cents and rounded half away from zero to the cent, the rule of Postgres `round(numeric, 2)`. `make trace-check` compares the headline AOV to the cent with SQL for the default view and for 2017.",
   "",
 ];
@@ -48,10 +50,16 @@ for (const [page, title] of Object.entries(PAGES)) {
     lines.push(`- **Endpoint:** \`GET ${c.endpoint}\``);
     lines.push(`- **Fixed parameters:** ${pairs(c.fixed)}`);
     lines.push(
-      `- **Filters → parameters:** ${Object.entries(c.filters)
-        .map(([k, v]) => `\`${k}\` → \`${v}\``)
-        .join(", ")}`,
+      `- **Filters → parameters:** ${
+        Object.entries(c.filters)
+          .map(([k, v]) => `\`${k}\` → \`${v}\``)
+          .join(", ") || "none"
+      }`,
     );
+    if (c.check?.periods)
+      lines.push(
+        `- **Periods:** ${c.check.periods.map((/** @type {string} */ p) => `\`${p}\``).join(", ")}`,
+      );
     if (c.when) lines.push(`- **Used when:** ${c.when}`);
     lines.push(
       `- **Mart:** \`${c.mart}\` (columns: ${c.columns.map((/** @type {string} */ x) => `\`${x}\``).join(", ")})`,

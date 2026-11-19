@@ -8,7 +8,127 @@ Rules that apply everywhere:
 - Sales figures use the core window (`window=core`). Delivery and review figures count mature orders only; the API clips the range to `outcome_mature_through` and reports the effective range in `scope`.
 - Money is exact: decimal strings from the API, added as integer cents in the browser, never as floats.
 - Every rate and average comes from the API, except the Sales headline average order value, which the browser computes over the whole range. The only arithmetic in the browser is listed per chart under *Computed in the web app*.
+- Overview compares two periods of 90 days: sales cards end on the as-of date, delivery and review cards on the maturity cut-off (`outcome_mature_through`), each against the 90 days before. The API is called once per period; rates and averages are the API's own figures for each period, and the browser only subtracts them. `make trace-check` resolves the same periods from `marts.meta_as_of` and checks each one.
 - Rounding: money is divided in integer cents and rounded half away from zero to the cent, the rule of Postgres `round(numeric, 2)`. `make trace-check` compares the headline AOV to the cent with SQL for the default view and for 2017.
+
+## Overview (/overview)
+
+### Overview: GMV, orders and average order value, last 90 days against the 90 before
+
+- **Chart id:** `overview-sales-periods`
+- **Endpoint:** `GET /v1/sales/daily`
+- **Fixed parameters:** `window=core`, `grain=month`
+- **Filters → parameters:** none
+- **Periods:** `sales_current`, `sales_previous`
+- **Mart:** `marts.fct_daily_sales` (columns: `gmv_brl`, `orders`, `gmv_orders`, `date_day`, `window_period`)
+- **Computed in the web app:** Two periods from /v1/meta/as-of: the 90 days ending on the as-of date, and the 90 days before (lib/overview.ts). Called once per period. GMV and orders are the exact sums of the rows (integer cents for money); AOV per period is Σ gmv_brl ÷ Σ gmv_orders with headlineAov, the Sales page's rule. The change is the percent difference between the two sums.
+- **Checked by `make trace-check`:** yes
+
+```sql
+SELECT sum(gmv_brl) AS gmv_brl, sum(orders) AS orders, sum(gmv_orders) AS gmv_orders, round(sum(gmv_brl) / nullif(sum(gmv_orders), 0), 2) AS aov_brl FROM marts.fct_daily_sales WHERE window_period = 'core' AND date_day BETWEEN :date_from AND :date_to
+```
+
+### Overview: GMV and orders by month (sparklines)
+
+- **Chart id:** `overview-sales-trend`
+- **Endpoint:** `GET /v1/sales/daily`
+- **Fixed parameters:** `window=core`, `grain=month`
+- **Filters → parameters:** none
+- **Mart:** `marts.fct_daily_sales` (columns: `month_start`, `gmv_brl`, `orders`)
+- **Computed in the web app:** None: one point per month over the core window. A month the window cuts (Aug 2018) is drawn hollow and named.
+- **Checked by `make trace-check`:** yes
+
+```sql
+SELECT month_start AS period_start, sum(gmv_brl) AS gmv_brl, sum(orders) AS orders FROM marts.fct_daily_sales WHERE window_period = 'core' AND date_day BETWEEN :date_from AND :date_to GROUP BY month_start ORDER BY month_start
+```
+
+### Overview: late delivery rate and delivery time, last 90 days against the 90 before
+
+- **Chart id:** `overview-delivery-periods`
+- **Endpoint:** `GET /v1/deliveries/summary`
+- **Fixed parameters:** `group_by=none`
+- **Filters → parameters:** none
+- **Periods:** `outcome_current`, `outcome_previous`
+- **Mart:** `marts.fct_deliveries` (columns: `is_outcome_mature`, `purchase_date`, `delivered_to_customer_at`, `is_late`, `delivery_days`)
+- **Computed in the web app:** Two periods from /v1/meta/as-of: the 90 days ending on the maturity cut-off, and the 90 days before, so no immature order is counted (lib/overview.ts). Called once per period; the late rate and average days are the API's own figures for each period, n = delivered_orders. The change is the difference of the two API figures (percentage points for the rate).
+- **Checked by `make trace-check`:** yes
+
+```sql
+SELECT count(delivered_to_customer_at) AS delivered_orders, avg(is_late::int) AS late_rate, avg(delivery_days) AS avg_delivery_days FROM marts.fct_deliveries WHERE is_outcome_mature AND purchase_date BETWEEN greatest(:date_from, (SELECT core_window_start FROM marts.meta_as_of)) AND least(:date_to, (SELECT outcome_mature_through FROM marts.meta_as_of))
+```
+
+### Overview: late delivery rate by month (sparkline)
+
+- **Chart id:** `overview-delivery-trend`
+- **Endpoint:** `GET /v1/deliveries/summary`
+- **Fixed parameters:** `group_by=month`
+- **Filters → parameters:** none
+- **Mart:** `marts.fct_deliveries` (columns: `purchase_date`, `is_late`, `delivery_days`, `delivered_to_customer_at`, `is_outcome_mature`)
+- **Computed in the web app:** None: one point per month over the core window, counted to the maturity cut-off. Small samples and partly covered months are drawn hollow.
+- **Checked by `make trace-check`:** yes
+
+```sql
+SELECT date_trunc('month', purchase_date)::date AS "group", count(delivered_to_customer_at) AS delivered_orders, avg(is_late::int) AS late_rate, avg(delivery_days) AS avg_delivery_days FROM marts.fct_deliveries WHERE is_outcome_mature AND purchase_date BETWEEN greatest(:date_from, (SELECT core_window_start FROM marts.meta_as_of)) AND least(:date_to, (SELECT outcome_mature_through FROM marts.meta_as_of)) GROUP BY 1 ORDER BY 1
+```
+
+### Overview: average review score and reviews, last 90 days against the 90 before
+
+- **Chart id:** `overview-review-periods`
+- **Endpoint:** `GET /v1/reviews/summary`
+- **Fixed parameters:** `group_by=none`
+- **Filters → parameters:** none
+- **Periods:** `outcome_current`, `outcome_previous`
+- **Mart:** `marts.fct_reviews (customer state from marts.fct_orders)` (columns: `review_score`, `purchase_date`, `is_outcome_mature`)
+- **Computed in the web app:** Two periods from /v1/meta/as-of: the 90 days ending on the maturity cut-off, and the 90 days before, so no immature order is counted (lib/overview.ts). Called once per period; the average score is the API's own figure for each period, n = reviews. The change is the difference of the two API figures.
+- **Checked by `make trace-check`:** yes
+
+```sql
+SELECT count(*) AS reviews, avg(r.review_score) AS avg_score FROM marts.fct_reviews r JOIN marts.fct_orders o USING (order_id) WHERE r.is_outcome_mature AND r.purchase_date BETWEEN greatest(:date_from, (SELECT core_window_start FROM marts.meta_as_of)) AND least(:date_to, (SELECT outcome_mature_through FROM marts.meta_as_of))
+```
+
+### Overview: average review score by month (sparkline)
+
+- **Chart id:** `overview-review-trend`
+- **Endpoint:** `GET /v1/reviews/summary`
+- **Fixed parameters:** `group_by=month`
+- **Filters → parameters:** none
+- **Mart:** `marts.fct_reviews` (columns: `review_score`, `purchase_date`)
+- **Computed in the web app:** None: one point per month over the core window, counted to the maturity cut-off. Small samples and partly covered months are drawn hollow.
+- **Checked by `make trace-check`:** yes
+
+```sql
+SELECT date_trunc('month', r.purchase_date)::date AS "group", count(*) AS reviews, avg(r.review_score) AS avg_score FROM marts.fct_reviews r JOIN marts.fct_orders o USING (order_id) WHERE r.is_outcome_mature AND r.purchase_date BETWEEN greatest(:date_from, (SELECT core_window_start FROM marts.meta_as_of)) AND least(:date_to, (SELECT outcome_mature_through FROM marts.meta_as_of)) GROUP BY 1 ORDER BY 1
+```
+
+### Overview: GMV by customer state, last 90 days (map)
+
+- **Chart id:** `overview-map-gmv`
+- **Endpoint:** `GET /v1/sales/by-category-state`
+- **Fixed parameters:** `window=core`, `group_by=customer_state`
+- **Filters → parameters:** none
+- **Periods:** `sales_current`
+- **Mart:** `marts.fct_daily_sales_by_category_state` (columns: `customer_state`, `gmv_brl`, `items`)
+- **Computed in the web app:** Shades each state by its GMV in the current 90-day sales period (sequential ramp); the table lists every state.
+- **Checked by `make trace-check`:** yes
+
+```sql
+SELECT customer_state, sum(items) AS items, sum(gmv_brl) AS gmv_brl FROM marts.fct_daily_sales_by_category_state WHERE window_period = 'core' AND date_day BETWEEN :date_from AND :date_to GROUP BY customer_state ORDER BY gmv_brl DESC, customer_state
+```
+
+### Overview: late delivery rate by customer state, last 90 days (map)
+
+- **Chart id:** `overview-map-late`
+- **Endpoint:** `GET /v1/deliveries/summary`
+- **Fixed parameters:** `group_by=customer_state`
+- **Filters → parameters:** none
+- **Periods:** `outcome_current`
+- **Mart:** `marts.fct_deliveries` (columns: `customer_state`, `is_late`, `delivered_to_customer_at`)
+- **Computed in the web app:** Shades each state by the API's late rate in the current 90-day outcome period; states under 30 delivered orders are hatched and labelled; the table lists every state with n.
+- **Checked by `make trace-check`:** yes
+
+```sql
+SELECT customer_state AS "group", count(delivered_to_customer_at) AS delivered_orders, avg(is_late::int) AS late_rate, avg(delivery_days) AS avg_delivery_days FROM marts.fct_deliveries WHERE is_outcome_mature AND purchase_date BETWEEN greatest(:date_from, (SELECT core_window_start FROM marts.meta_as_of)) AND least(:date_to, (SELECT outcome_mature_through FROM marts.meta_as_of)) GROUP BY 1 ORDER BY 1
+```
 
 ## Sales overview (/sales)
 
@@ -94,6 +214,20 @@ SELECT category_en, sum(items) AS items, sum(gmv_brl) AS gmv_brl FROM marts.fct_
 - **Filters → parameters:** `from` → `date_from`, `to` → `date_to`, `state` → `customer_state`, `category` → `category`
 - **Mart:** `marts.fct_daily_sales_by_category_state` (columns: `customer_state`, `gmv_brl`, `items`)
 - **Computed in the web app:** None: one bar per row.
+- **Checked by `make trace-check`:** yes
+
+```sql
+SELECT customer_state, sum(items) AS items, sum(gmv_brl) AS gmv_brl FROM marts.fct_daily_sales_by_category_state WHERE window_period = 'core' AND date_day BETWEEN :date_from AND :date_to GROUP BY customer_state ORDER BY gmv_brl DESC, customer_state
+```
+
+### GMV by customer state (map)
+
+- **Chart id:** `sales-map`
+- **Endpoint:** `GET /v1/sales/by-category-state`
+- **Fixed parameters:** `window=core`, `group_by=customer_state`
+- **Filters → parameters:** `from` → `date_from`, `to` → `date_to`, `state` → `customer_state`, `category` → `category`
+- **Mart:** `marts.fct_daily_sales_by_category_state` (columns: `customer_state`, `gmv_brl`, `items`)
+- **Computed in the web app:** Shades each state by its GMV in the selected range (sequential ramp), from the same rows as the GMV by customer state bars; the table lists every state.
 - **Checked by `make trace-check`:** yes
 
 ```sql
