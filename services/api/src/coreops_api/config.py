@@ -38,9 +38,9 @@ class Settings(BaseSettings):
     # --- Chatbot (Phase 4, docs/plans/phase-4.md) ---
     # A blank or placeholder key leaves the chatbot off (503 chat_unconfigured); the API runs.
     anthropic_api_key: SecretStr | None = None
-    llm_model_router: str = "claude-opus-5-5"
-    llm_model_sql: str = "claude-opus-5-5"
-    llm_model_answer: str = "claude-opus-5-5"
+    llm_model_router: str = "claude-sonnet-5-5"
+    llm_model_sql: str = "claude-sonnet-5-5"
+    llm_model_answer: str = "claude-sonnet-5-5"
     llm_timeout_seconds: float = Field(default=30.0, gt=0, le=120)
     # The chat logins, one per data scope (compose builds these from COREOPS_CHAT_*_PASSWORD).
     chat_exec_database_url: SecretStr | None = None

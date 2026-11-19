@@ -28,7 +28,12 @@ VECTOR_K = 8
 TEXT_K = 8
 FINAL_K = 5
 RRF_K = 60
-# Tuned on the dev split of the eval set (evals/chatbot); see the Phase 4 report.
+# Checked on the dev split of the eval set (evals/chatbot) on 2026-11-19, real bge model, and kept:
+# the top similarity of every dev docs and both question was 0.695-0.920; the one plainly
+# off-topic question (weather) was 0.541, below the floor. Two other out-of-scope questions (a
+# competitor's GMV, 0.626; a seller that doesn't exist, 0.719) share the documents' vocabulary, so
+# no floor separates them: the router refuses those. A floor near 0.65 would leave a margin of
+# only 0.045 to the lowest docs question, from 7 questions. See the Phase 4 report.
 MIN_SIMILARITY = 0.55
 
 

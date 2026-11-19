@@ -79,9 +79,9 @@ services:
       ALLOW_PLACEHOLDER_SECRETS: ${ALLOW_PLACEHOLDER_SECRETS:-false}
       # Chatbot (Phase 4). A blank or placeholder key leaves it off (503 chat_unconfigured).
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
-      LLM_MODEL_ROUTER: ${LLM_MODEL_ROUTER:-claude-opus-5-5}
-      LLM_MODEL_SQL: ${LLM_MODEL_SQL:-claude-opus-5-5}
-      LLM_MODEL_ANSWER: ${LLM_MODEL_ANSWER:-claude-opus-5-5}
+      LLM_MODEL_ROUTER: ${LLM_MODEL_ROUTER:-claude-sonnet-5-5}
+      LLM_MODEL_SQL: ${LLM_MODEL_SQL:-claude-sonnet-5-5}
+      LLM_MODEL_ANSWER: ${LLM_MODEL_ANSWER:-claude-sonnet-5-5}
       # One read-only login per data scope; the API picks it from the user's role.
       CHAT_EXEC_DATABASE_URL: postgresql+psycopg://coreops_chat_exec:${COREOPS_CHAT_EXEC_PASSWORD}@db:5432/${POSTGRES_DB}
       CHAT_SUPPORT_DATABASE_URL: postgresql+psycopg://coreops_chat_support:${COREOPS_CHAT_SUPPORT_PASSWORD}@db:5432/${POSTGRES_DB}
