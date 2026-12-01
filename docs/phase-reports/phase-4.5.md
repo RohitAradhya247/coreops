@@ -78,6 +78,15 @@ All run on 2026-12-01, against the production build on the real marts unless not
   - Emptying a chart's SVG fails `chartsSettled()` ("charts with no drawn marks: sales-gmv-trend").
 - **Shapes rebuild:** the full rebuild from a fresh Natural Earth download (SHA-256 matching the README) reproduced the committed file byte for byte. The download was deleted afterwards.
 
+**CI on PR #6, first run (2026-12-01):** `Web end-to-end (Playwright)` failed and the other five checks passed.
+- **What failed:** one test, twice (first run and retry), the dark-theme axe check, on one `color-contrast` violation on `/overview`.
+- **Cause, a real app bug:** with CI's fixture data an Overview card got worse ("−0.33 points, lower (worse)"). That text used the chart's negative colour, 4.21:1 on the dark panel, under 4.5:1. The real marts have no "worse" headline change, so it never showed locally. The token tests checked that colour only on its tint and as a chart mark.
+- **Fix:** a `negativeText` token (dark `#E06C99`, 5.17:1 on the panel), used for "worse" and error text. Four new token tests check it on surface, paper, sunken and its wash, in both themes; with the old colour they fail.
+- **Reproduced and confirmed under CI's conditions:** a throwaway clone with CI's `.env` (placeholders allowed, scripted chatbot), its own compose project and the fixture marts (dbt PASS=182).
+  - Before the fix: the same failure, 4.21:1 on the same text.
+  - After: `CI=true pnpm e2e` gave 52 passed and 0 failed (the six scripted chat tests included). trace-check gave 29 checks with none failed; chat parity 10 with none failed. The screenshot step passed 4.
+- **No test was changed for this.**
+
 ## Acceptance criteria
 - **[PASS]** Three directions prototyped on sign-in and Sales (real data, desktop and phone, light and dark) on a throwaway branch; Rohit picked one. Evidence: `docs/phase-reports/phase-4.5/directions.md` and its 35 screenshots, with a correction note for the two defects missed then.
 - **[PASS]** Design system: colour tokens (light and dark), type scale, spacing, radius, elevation and motion; chart colours validated for contrast and colour blindness in both themes. Evidence: `tokens.ts`, `tokens.test.ts` (in the 324), and the validator results above.
