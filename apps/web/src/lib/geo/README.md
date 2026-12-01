@@ -14,9 +14,12 @@ bundle, so drawing a map makes no external request.
   Natural Earth's `postal` field, matching the marts' `customer_state` codes) and `name`;
   simplified to 8% of the vertices with Visvalingam, keeping every state; coordinates rounded to
   3 decimal places. About 65 KB.
-- **Rebuild:** download and unzip the source anywhere outside the repo, then
+- **Rebuild:** download and unzip the source (the SHA-256 above) anywhere outside the repo, then
   `node scripts/build-brazil-shapes.mjs /path/to/ne_10m_admin_1_states_provinces.shp`.
-  The script runs `mapshaper@0.8.5` (MPL-2.0) on demand with `pnpm dlx`; it is not a dependency
-  of the app and is never shipped.
+  The script runs exactly `mapshaper@0.8.5` (MPL-2.0) on demand with `pnpm dlx`; it is not a
+  dependency of the app and is never shipped. It then checks the output against the committed
+  file's SHA-256, `d1bd238ed2c9c6f4b8eb9d3ac76d653ddf95ed93c9feb03cbc29278169638c9a`, and exits
+  with an error if a rebuild differs (for example if one of mapshaper's own dependencies, which
+  `pnpm dlx` resolves afresh, changed its output).
 - **Checked by** `brazil-states.test.ts`: exactly 27 features whose codes are the 27 UF codes
   the app's filters and the marts use, DF included.
