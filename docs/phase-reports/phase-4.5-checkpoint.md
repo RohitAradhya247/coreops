@@ -72,9 +72,38 @@ Written 2026-11-19 at the checkpoint in `docs/plans/phase-4.5.md`. Branch `phase
 - The dev stack is currently running the production build. To get the dev server back: `make up`.
 - No `TODO(stub)` left: the Step 1 Cmd+K placeholder is gone.
 
+## After the checkpoint review (2026-12-01)
+**1. Connection pool: found two causes, fixed structurally** (commit `9eb1b31`).
+- **How it was found:** a new test (`services/api/tests/test_pool.py`) sends Overview's 11 API calls from 4 sessions at once: 44 concurrent requests on a pool of 2, then on the default 15. On the old code it failed with the same 500/503s and `audit_write_failed` TimeoutErrors seen in e2e.
+- **Cause 1: a connection held while waiting for another.** The `ReadConn` yield dependency kept its connection checked out until after the response, while the audit middleware waited for a second connection. A small FastAPI probe showed the order: route query, audit write starts, then the dependency's connection is returned. Moving the dependency's exit before the response (`scope="function"`) fixed the order. The 2-connection test still hung, though, for its full 60 s even with a 30 s pool timeout.
+- **Cause 2: thread starvation.** FastAPI ran the dependency's setup and teardown in separate thread-pool calls, and the pool has 40 threads. Once every thread was blocked waiting for a pooled connection, no thread was free to return one. Raising the thread limit in a probe made the 2-connection case pass in 0.57 s, which confirmed it.
+- **Fix:** the 19 routes now open and close their connection themselves with `with read_only(engine) as conn:`, so a connection is always returned by the thread that holds it, before the response and before the audit write. `current_user`, the audit write and the chat code already worked that way. The OpenAPI spec is unchanged.
+- **Configurable pool:** `DB_POOL_SIZE` (5), `DB_MAX_OVERFLOW` (10), `DB_POOL_TIMEOUT_SECONDS` (10), `DB_CHAT_IN_FLIGHT` (5) and `DB_CONNECTION_HEADROOM` (10), in `.env.example` and compose.
+- **Startup budget check** (`connection_budget.py`): the app's connections (pool + overflow + chat in flight) must fit the app role's limit, if it has one. That plus the configured chat roles' limits plus headroom must fit `max_connections` minus Postgres's reserved slots, or the API refuses to start. On the real database it logged `connection_budget_ok app=20 total=45 available=97` (max_connections 100, 3 reserved; `coreops_app` has no role limit; the three chat roles allow 5 each).
+- **Results:**
+  - `test_pool.py`: 2 passed in 0.71 s (pool of 2, and the default pool). `test_connection_budget.py`: 4 passed.
+  - Full Python suite with the test database: **633 passed, 6 skipped**. `make contract-test`: 6 passed.
+  - New e2e `load.spec.ts` (six sessions, all roles, open Overview at once, no failed chart).
+  - Production e2e at **CI's two workers: 46 passed, 0 failed, 0 `audit_write_failed` in the API log** (it was 5 failed and 30 timeouts before). At three workers: 46 passed, 0 timeouts. CI stays at two workers.
+- **Phase 7 decision added to CLAUDE.md:** Overview's 11 requests per view, whether a single `/v1/overview` summary endpoint would be better, and sizing the pool per replica (the startup check counts one process).
+
+**2. The accidental real-model calls**, from `app.llm_calls` joined to `app.chat_turns`:
+- They are the 16 calls from 2026-11-19 20:42:57 to 20:43:47 UTC. That's when my full dev-stack e2e run sent `chat.spec.ts`'s seven questions to the real model.
+- The questions match the test file exactly: "What is the late rate by state?", "What was the total GMV?", the prompt-injection one, "What does the refund policy say?", "How many orders are in each status?" (twice) and "And the late rate?".
+- Totals: **16 calls (7 router, 5 SQL, 4 answer), 2,616 input and 2,878 output tokens, USD 0.097706.** No model call has been recorded since.
+- Not mine, for completeness:
+  - 17:45 UTC: 11 calls, USD 0.024540. They match `chat-screenshots.spec.ts`, Phase 4's real-model screenshots, committed at 17:50 UTC.
+  - 18:21 UTC: 3 support questions that aren't in any test file, 6 calls, USD 0.034766. I can't attribute them.
+  - The 17:08 to 17:42 runs tagged `eval_run` are the Phase 4 eval runs.
+
+**3. mapshaper:**
+- The script now names the exact release once (`mapshaper@0.8.5`) and checks the rebuilt file against the committed file's SHA-256 (`d1bd238e…`), failing if they differ. That matters because `pnpm dlx` resolves mapshaper's own dependencies afresh. The README states the version, both hashes and the command.
+- Not re-run end to end: the scratch copy of the Natural Earth source was cleared, and your approval covered one download. The check confirms the committed file matches the expected hash. A full rebuild needs the source downloaded again; it's about 15 MB, and I'd fetch it only with your OK.
+
 ## Open questions for Rohit
-1. **API connection pool:** may I raise the API's pool (for example `pool_size=10, max_overflow=20`, which still fits Postgres's default 100 connections) and add a test that loads Overview with several concurrent sessions? The alternative is to cut the Overview's calls, but rates must come from the API for each period, so it can only drop one or two. Without one of these, CI's two-worker e2e will likely be flaky.
-2. **Review of the checkpoint screenshots**, especially:
+1. ~~API connection pool~~: answered and fixed, see above.
+2. **Shapes source:** may I download the Natural Earth file again to run a full rebuild of the map shapes as a reproducibility check? It isn't needed for the app.
+3. **Review of the checkpoint screenshots**, especially:
    - the Overview card layout (three sales cards, then two outcome cards for sales roles, four for support);
    - the map with bars beside it;
    - the collapsed filter disclosure.
