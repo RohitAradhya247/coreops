@@ -83,7 +83,8 @@ export async function chartsSettled(page: Page): Promise<void> {
             fill && fill !== "none" && fill !== "transparent" && !/^rgba?\(.*,\s*0\)$/.test(fill)
           );
         });
-        return marks.length < 2;
+        // One is enough: a filtered bar chart can have a single bar. A blank chart has none.
+        return marks.length === 0;
       })
       .map((figure) => figure.closest("[data-chart]")?.getAttribute("data-chart") ?? "unknown"),
   );

@@ -68,7 +68,7 @@ const LAYOUT: Record<number, string> = {
   1: "grid-cols-1 [--co-figure-size:clamp(1.5rem,6cqi,2rem)]",
   2: "grid-cols-2 [--co-figure-size:clamp(1.125rem,6cqi,2rem)]",
   3: "grid-cols-1 sm:grid-cols-3 [--co-figure-size:clamp(1.25rem,4cqi,2rem)]",
-  4: "grid-cols-2 lg:grid-cols-4 [--co-figure-size:clamp(1.125rem,6cqi,2rem)] lg:[--co-figure-size:clamp(1.125rem,3cqi,2rem)]",
+  4: "grid-cols-2 lg:grid-cols-4 [--co-figure-size:clamp(1.125rem,6cqi,2rem)] lg:[--co-figure-size:clamp(1.125rem,2.4cqi,2rem)]",
 };
 
 /** A row of headline figures, never overlapping and never one alone on a row. */

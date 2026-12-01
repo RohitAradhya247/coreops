@@ -29,7 +29,7 @@ interface AppShellProps {
 export function AppShell({ pages, account, theme, nonce, children, footer }: AppShellProps) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="flex min-h-full flex-col lg:flex-row">
+    <div className="flex min-h-full flex-1 flex-col lg:flex-row">
       {/* The rail stretches to the page's full height; its content stays in view. */}
       <aside className="hidden lg:block lg:w-60 lg:shrink-0 lg:border-r lg:border-rule lg:bg-sunken">
         <div className="sticky top-0 flex max-h-dvh flex-col overflow-y-auto">

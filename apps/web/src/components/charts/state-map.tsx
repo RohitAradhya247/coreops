@@ -155,8 +155,12 @@ export function StateMap({
           map: MAP_NAME,
           nameProperty: "code",
           roam: false,
+          // All four bounds: the map keeps its shape and fits inside the cell, whichever of
+          // width or height is the limit (with only top and bottom it overflowed sideways).
           top: 8,
           bottom: scale === "quintile" ? 8 : 40,
+          left: 8,
+          right: 8,
           aspectScale: 1,
           selectedMode: false,
           label: { show: false },

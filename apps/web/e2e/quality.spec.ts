@@ -41,7 +41,8 @@ for (const theme of ["light", "dark"] as const) {
         .filter((v) => v.impact === "serious" || v.impact === "critical")
         .map((v) => `${where}: ${v.id} (${v.nodes.length})`);
     };
-    for (const path of PAGES) {
+    // Phase 4.5 adds Ask CoreOps and a company document page to the loop.
+    for (const path of [...PAGES, "/ask", "/docs/refund-policy"]) {
       await page.goto(path);
       await chartsSettled(page);
       expect(await serious(path)).toEqual([]);
