@@ -39,7 +39,7 @@ function ChangeLine({ change }: { change: Change }) {
         : ArrowRight;
   const tone =
     change.verdict === "worse"
-      ? "text-negative"
+      ? "text-negative-text"
       : change.verdict === "better"
         ? "text-brand-strong"
         : "text-ink-secondary";

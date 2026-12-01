@@ -90,7 +90,7 @@ export function ChatPanel({ suggestions, pages }: { suggestions: string[]; pages
             {turn.answer ? (
               <AnswerCard answer={turn.answer} pages={pages} />
             ) : (
-              <p role="alert" className="text-negative">
+              <p role="alert" className="text-negative-text">
                 {turn.error}
               </p>
             )}

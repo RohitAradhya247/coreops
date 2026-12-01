@@ -50,7 +50,7 @@ export function LoginForm({ next }: { next: string | null }) {
         <p
           id="login-error"
           role="alert"
-          className="rounded-control border-l-2 border-negative bg-negative-wash px-4 py-3 text-negative"
+          className="rounded-control border-l-2 border-negative bg-negative-wash px-4 py-3 text-negative-text"
         >
           {state.error}
         </p>

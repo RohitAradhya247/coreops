@@ -28,6 +28,7 @@
   --color-brand-wash: var(--co-primary-wash);
   --color-negative: var(--co-negative);
   --color-negative-wash: var(--co-negative-wash);
+  --color-negative-text: var(--co-negative-text);
   --color-caution: var(--co-caution);
   --color-caution-text: var(--co-caution-text);
   --color-caution-wash: var(--co-caution-wash);

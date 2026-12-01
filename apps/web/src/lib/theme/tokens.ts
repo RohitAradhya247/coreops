@@ -37,8 +37,13 @@ export interface ColorTokens {
   primaryStrong: string;
   /** Text on a primary button. */
   onPrimary: string;
-  /** Late deliveries, low scores: the "bad" side of a measure. */
+  /** Late deliveries, low scores: the "bad" side of a measure (chart marks, borders). */
   negative: string;
+  /**
+   * "Worse" and error text: 4.5:1 or more on every background it sits on. In dark mode the
+   * chart colour is only 4.2:1 on a panel, so text gets a lighter step of the same hue.
+   */
+  negativeText: string;
   /** Only for clipped ranges, partial periods and small samples, always with a pattern or label. */
   caution: string;
   cautionText: string;
@@ -69,6 +74,7 @@ export const LIGHT: ColorTokens = {
   primaryStrong: "#18507F",
   onPrimary: "#FFFFFF",
   negative: "#B02F5F",
+  negativeText: "#B02F5F",
   caution: "#A87410",
   cautionText: "#7F5607",
   primaryWash: "#E3EEF7",
@@ -95,6 +101,7 @@ export const DARK: ColorTokens = {
   primaryStrong: "#8EC3EC",
   onPrimary: "#06131D",
   negative: "#D2588C",
+  negativeText: "#E06C99",
   caution: "#B98A1C",
   cautionText: "#E2B95A",
   primaryWash: "#16324A",
@@ -147,6 +154,12 @@ export const CONTRAST_PAIRS: readonly [keyof ColorTokens, keyof ColorTokens, num
   ["cautionText", "surface", 4.5],
   ["cautionText", "cautionWash", 4.5],
   ["negative", "negativeWash", 4.5],
+  // Text in the negative colour ("worse" on Overview cards, errors): CI's fixture data showed
+  // "lower (worse)" at 4.21:1 on a dark panel when the chart colour was used for text.
+  ["negativeText", "surface", 4.5],
+  ["negativeText", "paper", 4.5],
+  ["negativeText", "sunken", 4.5],
+  ["negativeText", "negativeWash", 4.5],
   ["ink", "negativeWash", 4.5],
   ["heroInk", "hero", 4.5],
   ["heroInkMuted", "hero", 4.5],
