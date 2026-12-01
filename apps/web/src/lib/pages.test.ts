@@ -7,6 +7,7 @@ import {
   hrefWithFilters,
   landingPath,
   loginUrl,
+  pageById,
   pageForPath,
   pagesFor,
   safeNext,
@@ -39,25 +40,27 @@ const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
 
 describe("pagesFor", () => {
   it.each([
-    ["exec", ["sales", "delivery", "satisfaction", "sellers", "ask"]],
-    ["analyst", ["sales", "delivery", "satisfaction", "sellers", "ask"]],
-    ["admin", ["sales", "delivery", "satisfaction", "sellers", "ask"]],
-    ["support", ["delivery", "satisfaction", "ask"]],
+    ["exec", ["overview", "sales", "delivery", "satisfaction", "sellers", "ask"]],
+    ["analyst", ["overview", "sales", "delivery", "satisfaction", "sellers", "ask"]],
+    ["admin", ["overview", "sales", "delivery", "satisfaction", "sellers", "ask"]],
+    ["support", ["overview", "delivery", "satisfaction", "ask"]],
   ] as const)("%s sees %j", (role, ids) => {
     expect(pagesFor(ROLE_PERMISSIONS[role]).map((p) => p.id)).toEqual(ids);
   });
 
   it("lands each role on its first page", () => {
-    expect(landingPath(ROLE_PERMISSIONS.exec)).toBe("/sales");
-    expect(landingPath(ROLE_PERMISSIONS.support)).toBe("/delivery");
+    expect(landingPath(ROLE_PERMISSIONS.exec)).toBe("/overview");
+    expect(landingPath(ROLE_PERMISSIONS.support)).toBe("/overview");
+    expect(landingPath(["sales:read"])).toBe("/sales");
     expect(landingPath([])).toBeNull();
     // Every role has the chatbot, but signing in still lands on a dashboard.
     expect(landingPath(["chat:use"])).toBe("/ask");
   });
 
-  it("lists the chatbot under Assistant, not under Dashboards", () => {
+  it("lists Overview on its own and the chatbot under Assistant, not under Dashboards", () => {
     const kinds = pagesFor(ROLE_PERMISSIONS.support).map((p) => [p.id, p.kind]);
     expect(kinds).toEqual([
+      ["overview", "home"],
       ["delivery", "dashboard"],
       ["satisfaction", "dashboard"],
       ["ask", "assistant"],
@@ -110,13 +113,17 @@ describe("hrefWithFilters", () => {
     "from=2017-01-01&to=2017-12-31&state=SP&category=toys&page=3",
   );
   it("carries the period and customer state to pages that accept them", () => {
-    expect(hrefWithFilters(PAGES[1], current)).toBe(
+    expect(hrefWithFilters(pageById("delivery"), current)).toBe(
       "/delivery?from=2017-01-01&to=2017-12-31&state=SP",
     );
   });
+  it("carries nothing to Overview, which compares fixed periods", () => {
+    const current = new URLSearchParams("from=2017-01-01&state=SP");
+    expect(hrefWithFilters(pageById("overview"), current)).toBe("/overview");
+  });
   it("drops page-specific filters and filters the target doesn't take", () => {
-    expect(hrefWithFilters(PAGES[3], current)).toBe("/sellers");
-    expect(hrefWithFilters(PAGES[0], new URLSearchParams())).toBe("/sales");
+    expect(hrefWithFilters(pageById("sellers"), current)).toBe("/sellers");
+    expect(hrefWithFilters(pageById("sales"), new URLSearchParams())).toBe("/sales");
   });
 });
 

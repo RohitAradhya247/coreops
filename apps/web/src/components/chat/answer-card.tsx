@@ -17,9 +17,12 @@ export function AnswerCard({ answer, pages }: { answer: ChatAnswer; pages: AppPa
   const refused = answer.status === "refused";
   const failed = answer.status === "failed" || answer.status === "sql_rejected";
   return (
-    <div className="flex flex-col gap-4" data-answer={answer.status}>
+    <div
+      className="flex flex-col gap-4 rounded-panel border border-rule bg-surface p-4 sm:p-5"
+      data-answer={answer.status}
+    >
       {answer.test_mode && (
-        <p className="w-fit rounded bg-caution-wash px-2 py-0.5 text-xs font-semibold text-caution-text">
+        <p className="w-fit rounded-control border-l-2 border-caution bg-caution-wash px-2 py-0.5 text-xs font-semibold text-caution-text">
           Test mode: a scripted answer, not the model
         </p>
       )}
@@ -27,7 +30,7 @@ export function AnswerCard({ answer, pages }: { answer: ChatAnswer; pages: AppPa
         <div
           className={`flex flex-col gap-3 text-[1.05rem] leading-relaxed ${
             refused || failed
-              ? "rounded-md border border-rule bg-surface px-4 py-3 text-ink-secondary"
+              ? "rounded-panel border border-rule bg-surface px-4 py-3 text-ink-secondary"
               : "text-ink"
           }`}
           role={refused || failed ? "note" : undefined}
@@ -112,7 +115,7 @@ function RulesAndFilters({ answer }: { answer: ChatAnswer }) {
 function SqlPanel({ sql, views }: { sql: string; views: string[] }) {
   const [copied, setCopied] = useState(false);
   return (
-    <details className="rounded-md border border-rule bg-surface">
+    <details className="rounded-control border border-rule bg-sunken">
       <summary className="cursor-pointer px-3 py-2 text-sm font-semibold text-ink">
         SQL that ran{" "}
         <span className="font-normal text-ink-muted">
@@ -125,7 +128,7 @@ function SqlPanel({ sql, views }: { sql: string; views: string[] }) {
         </pre>
         <button
           type="button"
-          className="w-fit rounded-md border border-control px-2.5 py-1 text-xs text-ink hover:bg-brand-wash"
+          className="w-fit rounded-control border border-control px-2.5 py-1 text-xs text-ink hover:bg-brand-wash"
           onClick={() => {
             void navigator.clipboard?.writeText(sql).then(() => setCopied(true));
           }}

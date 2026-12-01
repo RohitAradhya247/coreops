@@ -18,31 +18,34 @@ export function DataClock({ meta }: { meta: ApiResult<MetaAsOf> }) {
     );
   }
   const m = meta.data;
+  const items = [
+    { label: "Data as of", value: formatDay(m.as_of_date), extra: null },
+    {
+      label: "Delivery and review figures count orders up to",
+      value: formatDay(m.outcome_mature_through),
+      extra: `${m.outcome_maturity_days}-day maturity`,
+    },
+    {
+      label: "Core window",
+      value: `${formatDay(m.core_window_start)} to ${formatDay(m.core_window_end)}`,
+      extra: null,
+    },
+  ];
+  // A legend strip, like a map's: ruled cells side by side, stacked on phones.
   return (
     <dl
       aria-label="About this data"
-      className="flex flex-wrap gap-x-6 gap-y-1 text-sm text-ink-secondary"
+      className="grid grid-cols-1 border-y border-rule text-sm sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:divide-x sm:divide-rule"
     >
-      <div>
-        <dt className="inline">Data as of</dt>
-        <dd className="ml-1.5 inline font-semibold text-ink">{formatDay(m.as_of_date)}</dd>
-      </div>
-      <div>
-        <dt className="inline">Delivery and review figures count orders up to</dt>
-        <dd className="ml-1.5 inline font-semibold text-ink">
-          {formatDay(m.outcome_mature_through)}
-          <span className="font-normal text-ink-secondary">
-            {" "}
-            ({m.outcome_maturity_days}-day maturity)
-          </span>
-        </dd>
-      </div>
-      <div>
-        <dt className="inline">Core window</dt>
-        <dd className="ml-1.5 inline text-ink">
-          {formatDay(m.core_window_start)} to {formatDay(m.core_window_end)}
-        </dd>
-      </div>
+      {items.map((it) => (
+        <div key={it.label} className="flex flex-col gap-0.5 py-2.5 sm:px-5 sm:first:pl-0">
+          <dt className="text-xs text-ink-muted">{it.label}</dt>
+          <dd className="font-semibold text-ink">
+            {it.value}
+            {it.extra && <span className="font-normal text-ink-secondary"> ({it.extra})</span>}
+          </dd>
+        </div>
+      ))}
     </dl>
   );
 }

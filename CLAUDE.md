@@ -136,6 +136,19 @@ OpsPilot runs on this machine on the default ports, so CoreOps uses different ho
 - Router that decides SQL, RAG or both
 - Eval set of at least 40 questions with expected answers in `evals/chatbot/`, scored by a script. Report accuracy honestly
 
+### Phase 4.5: Design refresh
+- Three visual directions prototyped on the login page and Sales overview (real data, desktop and phone, light and dark) on a throwaway branch; Rohit picks one before the full refresh is planned
+- Design system: tokens for colour (light and dark mode), type scale, spacing, radius, elevation and motion. Chart colours validated for contrast and colour blindness in both themes
+- App shell: navigation, top bar, and a Cmd+K command palette for pages and Ask CoreOps
+- An Overview landing page per role: headline figures with sparklines and change against the previous period. Changes in rates use the API's figures for both periods; the browser only sums additive fields
+- A Brazil map by state for GMV and late rate, with the state shapes embedded locally (source and licence stated). No external requests
+- Restyled KPI cards, charts, tables, filter bar, Ask CoreOps and login, with subtle motion that respects `prefers-reduced-motion`
+- Every trust feature stays visible: the data clock, n, small-sample marks, clipping and maturity notes, "Filters applied" and Source panels. Restyle, never hide
+- No hard-coded numbers. Every new chart goes in the chart registry and `make trace-check` covers it
+- WCAG 2.2 AA in both themes, axe clean, keyboard navigation, usable at 360 px wide
+- CSP unchanged: no external fonts, scripts or images
+- All existing tests and e2e pass. Before and after screenshots in `docs/phase-reports/phase-4.5/`
+
 ### Phase 5: Agents and verifier
 - Support triage agent: classifies review complaints and drafts replies
 - Delivery anomaly agent: flags sellers and regions with unusual delays
@@ -175,6 +188,7 @@ To be settled in the plan for the phase named, before that phase's code is writt
 - Web client addresses (Phase 7): set `WEB_TRUSTED_PROXIES` to Azure's ingress, and make the web app reachable only through that ingress (see `docs/plans/phase-3.md`, section 1)
 - Web container loopback (Phase 7): nothing else may share the web container's network namespace or loopback (no sidecars, no co-located processes), because the client-address module always trusts 127.0.0.1 and ::1 (see `docs/phase-reports/phase-3.md`)
 - Chat eval key (Phase 7): `CHAT_EVAL_KEY` must never be set on a deployed server. Leave it unset (blank) there, so eval mode, which skips the daily budget and per-user caps and accepts injected test data, is impossible; the eval runs only against a local stack
+- Overview request fan-out and connection budget (Phase 7): one Overview view makes about 11 API calls (meta, then for each of sales, deliveries and reviews the current period, the previous period and a monthly series, plus the state map), each audited. Decide whether a single `/v1/overview` summary endpoint (one request, one audit row, the same per-period figures from the marts) would be better before scaling out. Size `DB_POOL_SIZE` and `DB_MAX_OVERFLOW` per API replica so that replicas × (pool + overflow + `DB_CHAT_IN_FLIGHT`) plus the chat roles' limits and headroom fit Azure Postgres's `max_connections`; the startup budget check counts one process only (see `services/api/src/coreops_api/connection_budget.py`)
 - EDGAR User-Agent contact email, supplied by Rohit (Phase 8)
 
 ## Coding standards

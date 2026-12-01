@@ -73,7 +73,7 @@ export default async function DeliveryPage({
         resetHref={page.path}
         ignored={ignored}
       />
-      <div className="mt-8 grid grid-cols-1 gap-x-10 gap-y-10 lg:grid-cols-2" key={href({})}>
+      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2" key={href({})}>
         <Suspense fallback={<ChartSkeleton label="headline figures" height={110} />}>
           <DeliveryHeadline view={view} />
         </Suspense>

@@ -8,7 +8,7 @@ from sqlalchemy import select
 
 from coreops_api.auth.deps import require
 from coreops_api.auth.permissions import Permission
-from coreops_api.db import ReadConn
+from coreops_api.db import ReadEngine, read_only
 from coreops_api.errors import ApiError
 from coreops_api.marts.params import (
     Category,
@@ -46,17 +46,20 @@ class OrdersQuery(PageQuery, DateRangeQuery):
 
 
 @router.get("/orders", summary="Order records", dependencies=can_read_orders)
-def list_orders(conn: ReadConn, q: Annotated[OrdersQuery, Query()]) -> Paged[OrderRecord]:
-    t = fct_orders
-    stmt = select(t).where(
-        window_clause(t, q.window),
-        *date_filters(t.c.purchase_date, q),
-        *equals_filters(t, {"customer_state": q.customer_state, "order_status": q.order_status}),
-    )
-    if q.is_late is not None:
-        stmt = stmt.where(t.c.is_late.is_(q.is_late))
-    data, page = fetch_page(conn, stmt.order_by(*order_by(t, q, ["order_id"])), q, OrderRecord)
-    return Paged(data=data, page=page, scope=Scope.from_meta(read_meta(conn), window=q.window))
+def list_orders(engine: ReadEngine, q: Annotated[OrdersQuery, Query()]) -> Paged[OrderRecord]:
+    with read_only(engine) as conn:
+        t = fct_orders
+        stmt = select(t).where(
+            window_clause(t, q.window),
+            *date_filters(t.c.purchase_date, q),
+            *equals_filters(
+                t, {"customer_state": q.customer_state, "order_status": q.order_status}
+            ),
+        )
+        if q.is_late is not None:
+            stmt = stmt.where(t.c.is_late.is_(q.is_late))
+        data, page = fetch_page(conn, stmt.order_by(*order_by(t, q, ["order_id"])), q, OrderRecord)
+        return Paged(data=data, page=page, scope=Scope.from_meta(read_meta(conn), window=q.window))
 
 
 @router.get(
@@ -65,16 +68,19 @@ def list_orders(conn: ReadConn, q: Annotated[OrdersQuery, Query()]) -> Paged[Ord
     dependencies=can_read_orders,
     responses=NOT_FOUND,
 )
-def get_order(conn: ReadConn, order_id: Annotated[Hex32, Path()]) -> OrderDetail:
-    row = conn.execute(select(fct_orders).where(fct_orders.c.order_id == order_id)).one_or_none()
-    if row is None:
-        raise ApiError(404, "not_found", "No order with that id.")
-    items = conn.execute(
-        select(fct_order_items)
-        .where(fct_order_items.c.order_id == order_id)
-        .order_by(fct_order_items.c.order_item_id)
-    ).all()
-    return OrderDetail(**dict(row._mapping), items=to_models(items, OrderItemRecord))
+def get_order(engine: ReadEngine, order_id: Annotated[Hex32, Path()]) -> OrderDetail:
+    with read_only(engine) as conn:
+        row = conn.execute(
+            select(fct_orders).where(fct_orders.c.order_id == order_id)
+        ).one_or_none()
+        if row is None:
+            raise ApiError(404, "not_found", "No order with that id.")
+        items = conn.execute(
+            select(fct_order_items)
+            .where(fct_order_items.c.order_id == order_id)
+            .order_by(fct_order_items.c.order_item_id)
+        ).all()
+        return OrderDetail(**dict(row._mapping), items=to_models(items, OrderItemRecord))
 
 
 class OrderItemsQuery(PageQuery, DateRangeQuery):
@@ -90,22 +96,23 @@ class OrderItemsQuery(PageQuery, DateRangeQuery):
 
 @router.get("/order-items", summary="Order item records", dependencies=can_read_orders)
 def list_order_items(
-    conn: ReadConn, q: Annotated[OrderItemsQuery, Query()]
+    engine: ReadEngine, q: Annotated[OrderItemsQuery, Query()]
 ) -> Paged[OrderItemRecord]:
-    t = fct_order_items
-    stmt = select(t).where(
-        window_clause(t, q.window),
-        *date_filters(t.c.purchase_date, q),
-        *equals_filters(
-            t,
-            {
-                "category_en": q.category,
-                "seller_id": q.seller_id,
-                "seller_state": q.seller_state,
-                "customer_state": q.customer_state,
-            },
-        ),
-    )
-    ordered = stmt.order_by(*order_by(t, q, ["order_id", "order_item_id"]))
-    data, page = fetch_page(conn, ordered, q, OrderItemRecord)
-    return Paged(data=data, page=page, scope=Scope.from_meta(read_meta(conn), window=q.window))
+    with read_only(engine) as conn:
+        t = fct_order_items
+        stmt = select(t).where(
+            window_clause(t, q.window),
+            *date_filters(t.c.purchase_date, q),
+            *equals_filters(
+                t,
+                {
+                    "category_en": q.category,
+                    "seller_id": q.seller_id,
+                    "seller_state": q.seller_state,
+                    "customer_state": q.customer_state,
+                },
+            ),
+        )
+        ordered = stmt.order_by(*order_by(t, q, ["order_id", "order_item_id"]))
+        data, page = fetch_page(conn, ordered, q, OrderItemRecord)
+        return Paged(data=data, page=page, scope=Scope.from_meta(read_meta(conn), window=q.window))

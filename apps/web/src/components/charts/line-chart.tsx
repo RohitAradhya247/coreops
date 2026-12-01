@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 
-import { CHART_COLORS } from "@/lib/theme/tokens";
+import { useChartTheme } from "./use-chart-theme";
 
 import { EChart, escapeHtml } from "./echart";
 import { axisLabel, tooltipLines, type Datum, type ValueKind } from "./value-format";
@@ -24,8 +24,9 @@ export function TimeSeriesChart({
   tone = "series",
   fromZero = true,
 }: LineChartProps) {
+  const C = useChartTheme();
   const option = useMemo(() => {
-    const color = tone === "negative" ? CHART_COLORS.negative : CHART_COLORS.series;
+    const color = tone === "negative" ? C.negative : C.series;
     return {
       grid: { left: 8, right: 16, top: 16, bottom: 8, containLabel: true },
       xAxis: {
@@ -33,18 +34,18 @@ export function TimeSeriesChart({
         data: data.map((d) => d.label),
         boundaryGap: false,
         axisTick: { show: false },
-        axisLine: { lineStyle: { color: CHART_COLORS.grid } },
-        axisLabel: { color: CHART_COLORS.axis, hideOverlap: true },
+        axisLine: { lineStyle: { color: C.grid } },
+        axisLabel: { color: C.axis, hideOverlap: true },
       },
       yAxis: {
         type: "value",
         scale: !fromZero,
-        axisLabel: { formatter: (v: number) => axisLabel(kind, v), color: CHART_COLORS.axis },
-        splitLine: { lineStyle: { color: CHART_COLORS.grid } },
+        axisLabel: { formatter: (v: number) => axisLabel(kind, v), color: C.axis },
+        splitLine: { lineStyle: { color: C.grid } },
       },
       tooltip: {
         trigger: "axis",
-        axisPointer: { type: "line", lineStyle: { color: CHART_COLORS.axis } },
+        axisPointer: { type: "line", lineStyle: { color: C.axis } },
         formatter: (params: { dataIndex: number }[]) => {
           const [title, ...rest] = tooltipLines(data[params[0].dataIndex]);
           return [`<strong>${escapeHtml(title)}</strong>`, ...rest.map(escapeHtml)].join("<br/>");
@@ -65,14 +66,14 @@ export function TimeSeriesChart({
               value: d.value,
               symbol: hollow ? "emptyCircle" : "circle",
               itemStyle: hollow
-                ? { color: CHART_COLORS.caution, borderColor: CHART_COLORS.caution, borderWidth: 2 }
+                ? { color: C.caution, borderColor: C.caution, borderWidth: 2 }
                 : undefined,
             };
           }),
         },
       ],
     };
-  }, [data, kind, tone, fromZero]);
+  }, [C, data, kind, tone, fromZero]);
 
   return <EChart option={option} description={description} height={280} />;
 }

@@ -12,7 +12,7 @@ from sqlalchemy import ColumnElement, Date, Integer, cast, func, select
 
 from coreops_api.auth.deps import require
 from coreops_api.auth.permissions import Permission
-from coreops_api.db import ReadConn
+from coreops_api.db import ReadEngine, read_only
 from coreops_api.marts.params import DateRangeQuery, PageQuery, StateCode, StrictQuery
 from coreops_api.marts.query import (
     Listing,
@@ -60,20 +60,21 @@ class ReviewsQuery(PageQuery, DateRangeQuery):
     summary="Review records, including comment text (default: mature core orders)",
     dependencies=[Depends(require(Permission.REVIEWS_READ))],
 )
-def list_reviews(conn: ReadConn, q: Annotated[ReviewsQuery, Query()]) -> Paged[ReviewRecord]:
-    stmt = select(r).where(
-        window_clause(r, q.window),
-        maturity_clause(r, q.maturity),
-        *date_filters(r.c.purchase_date, q),
-    )
-    if q.score is not None:
-        stmt = stmt.where(r.c.review_score == q.score)
-    if q.has_comment is not None:
-        has = r.c.review_comment_message.is_not(None)
-        stmt = stmt.where(has if q.has_comment else ~has)
-    data, page = fetch_page(conn, stmt.order_by(*order_by(r, q, ["order_id"])), q, ReviewRecord)
-    scope = Scope.from_meta(read_meta(conn), window=q.window, maturity=q.maturity)
-    return Paged(data=data, page=page, scope=scope)
+def list_reviews(engine: ReadEngine, q: Annotated[ReviewsQuery, Query()]) -> Paged[ReviewRecord]:
+    with read_only(engine) as conn:
+        stmt = select(r).where(
+            window_clause(r, q.window),
+            maturity_clause(r, q.maturity),
+            *date_filters(r.c.purchase_date, q),
+        )
+        if q.score is not None:
+            stmt = stmt.where(r.c.review_score == q.score)
+        if q.has_comment is not None:
+            has = r.c.review_comment_message.is_not(None)
+            stmt = stmt.where(has if q.has_comment else ~has)
+        data, page = fetch_page(conn, stmt.order_by(*order_by(r, q, ["order_id"])), q, ReviewRecord)
+        scope = Scope.from_meta(read_meta(conn), window=q.window, maturity=q.maturity)
+        return Paged(data=data, page=page, scope=scope)
 
 
 class ReviewGroup(StrEnum):
@@ -105,40 +106,41 @@ def _review_metrics() -> list[ColumnElement[Any]]:
     dependencies=[Depends(require(Permission.SUMMARY_READ))],
 )
 def review_summary(
-    conn: ReadConn, q: Annotated[ReviewSummaryQuery, Query()]
+    engine: ReadEngine, q: Annotated[ReviewSummaryQuery, Query()]
 ) -> Listing[ReviewSummary]:
     """Clipped to the mature range like the delivery summary; n = 0 gives null metrics."""
-    meta = read_meta(conn)
-    start, end = outcome_range(meta, q.date_from, q.date_to)
-    group: ColumnElement[Any] | None = {
-        ReviewGroup.NONE: None,
-        ReviewGroup.CUSTOMER_STATE: fct_orders.c.customer_state,
-        ReviewGroup.MONTH: cast(func.date_trunc("month", r.c.purchase_date), Date),
-    }[q.group_by]
-    metrics = _review_metrics()
-    columns = metrics if group is None else [group.label("group"), *metrics]
-    stmt = (
-        select(*columns)
-        .select_from(r.join(fct_orders, fct_orders.c.order_id == r.c.order_id))
-        .where(mature_only(r), r.c.purchase_date.between(start, end))
-    )
-    if q.customer_state:
-        stmt = stmt.where(fct_orders.c.customer_state == q.customer_state)
-    if group is not None:
-        stmt = stmt.group_by(group).order_by(group)
-    data = []
-    for row in fetch_capped(conn, stmt):
-        m = row._mapping
-        data.append(
-            ReviewSummary.model_validate(
-                {
-                    **m,
-                    "group": group_label(m.get("group")),
-                    "score_counts": {str(s): m[f"score_{s}"] for s in SCORES},
-                }
-            )
+    with read_only(engine) as conn:
+        meta = read_meta(conn)
+        start, end = outcome_range(meta, q.date_from, q.date_to)
+        group: ColumnElement[Any] | None = {
+            ReviewGroup.NONE: None,
+            ReviewGroup.CUSTOMER_STATE: fct_orders.c.customer_state,
+            ReviewGroup.MONTH: cast(func.date_trunc("month", r.c.purchase_date), Date),
+        }[q.group_by]
+        metrics = _review_metrics()
+        columns = metrics if group is None else [group.label("group"), *metrics]
+        stmt = (
+            select(*columns)
+            .select_from(r.join(fct_orders, fct_orders.c.order_id == r.c.order_id))
+            .where(mature_only(r), r.c.purchase_date.between(start, end))
         )
-    scope = Scope.from_meta(
-        meta, window=Window.CORE, maturity=Maturity.MATURE, effective=(start, end)
-    )
-    return Listing(data=data, scope=scope)
+        if q.customer_state:
+            stmt = stmt.where(fct_orders.c.customer_state == q.customer_state)
+        if group is not None:
+            stmt = stmt.group_by(group).order_by(group)
+        data = []
+        for row in fetch_capped(conn, stmt):
+            m = row._mapping
+            data.append(
+                ReviewSummary.model_validate(
+                    {
+                        **m,
+                        "group": group_label(m.get("group")),
+                        "score_counts": {str(s): m[f"score_{s}"] for s in SCORES},
+                    }
+                )
+            )
+        scope = Scope.from_meta(
+            meta, window=Window.CORE, maturity=Maturity.MATURE, effective=(start, end)
+        )
+        return Listing(data=data, scope=scope)

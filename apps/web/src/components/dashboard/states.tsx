@@ -62,7 +62,7 @@ export function ChartError({ failure, narrow = [], resetHref, retryHref }: Chart
     <div
       role="alert"
       data-failure={failure.kind}
-      className="flex flex-col gap-2 rounded-md bg-negative-wash px-4 py-3 text-sm text-ink"
+      className="flex flex-col gap-2 rounded-control border-l-2 border-negative bg-negative-wash px-4 py-3 text-sm text-ink"
     >
       <p className="font-semibold">{title}</p>
       {body}
@@ -89,7 +89,7 @@ export function ChartEmpty({
     <div
       role="status"
       data-empty
-      className="flex flex-col gap-2 rounded-md bg-surface px-4 py-6 text-sm text-ink-secondary"
+      className="flex flex-col gap-2 rounded-control border border-dashed border-rule bg-sunken px-4 py-6 text-sm text-ink-secondary"
     >
       <p className="font-semibold text-ink">{message}</p>
       <p>Active filters: {filters.join(" · ")}</p>
@@ -106,11 +106,11 @@ export function ChartSkeleton({ height = 280, label }: { height?: number; label:
     <div
       aria-busy="true"
       aria-live="polite"
-      className="flex flex-col gap-3 border-t border-rule pt-5"
+      className="flex flex-col gap-3 rounded-panel border border-rule bg-surface p-4 sm:p-5"
     >
       <span className="sr-only">Loading {label}…</span>
-      <div className="h-5 w-48 animate-pulse rounded bg-brand-wash" />
-      <div className="w-full animate-pulse rounded bg-brand-wash/70" style={{ height }} />
+      <div className="h-5 w-48 animate-pulse rounded-control bg-sunken" />
+      <div className="w-full animate-pulse rounded-control bg-sunken" style={{ height }} />
     </div>
   );
 }
@@ -119,7 +119,10 @@ export function ChartSkeleton({ height = 280, label }: { height?: number; label:
 export function IgnoredFilters({ ignored }: { ignored: string[] }) {
   if (ignored.length === 0) return null;
   return (
-    <p role="status" className="rounded-md bg-caution-wash px-4 py-2 text-sm text-caution-text">
+    <p
+      role="status"
+      className="rounded-control border-l-2 border-caution bg-caution-wash px-4 py-2 text-sm text-caution-text"
+    >
       Ignored {ignored.length === 1 ? "an invalid filter" : "invalid filters"}:{" "}
       {ignored.map((i) => (
         <code key={i} className="mr-2">

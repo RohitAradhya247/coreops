@@ -4,6 +4,7 @@ import { useActionState, useEffect, useRef } from "react";
 
 import { ask, type AskState } from "@/app/(app)/ask/actions";
 import type { AppPage } from "@/lib/pages";
+import { ASK_PREFILL_EVENT, ASK_PREFILL_KEY } from "@/lib/palette";
 
 import { AnswerCard } from "./answer-card";
 
@@ -17,6 +18,7 @@ export function ChatPanel({ suggestions, pages }: { suggestions: string[]; pages
   const [state, action, pending] = useActionState(ask, INITIAL);
   const input = useRef<HTMLTextAreaElement>(null);
   const form = useRef<HTMLFormElement>(null);
+  const prefill = useRef<string | null>(null);
 
   useEffect(() => {
     if (state.signIn) window.location.assign(state.signIn);
@@ -25,6 +27,30 @@ export function ChatPanel({ suggestions, pages }: { suggestions: string[]; pages
   useEffect(() => {
     if (!pending && input.current) input.current.value = "";
   }, [pending, state.turns.length]);
+
+  // A question typed into the Cmd+K palette: fill it in and focus, never send it on its own.
+  useEffect(() => {
+    const fill = (text: string | null) => {
+      if (!text || !input.current) return;
+      input.current.value = text;
+      input.current.focus();
+    };
+    // Read once and remembered: React may run this effect twice in development, after the
+    // effect above has cleared the box.
+    if (prefill.current === null) {
+      try {
+        prefill.current = sessionStorage.getItem(ASK_PREFILL_KEY) ?? "";
+        sessionStorage.removeItem(ASK_PREFILL_KEY);
+      } catch {
+        // Storage can be unavailable (private mode); the palette also sends the event below.
+        prefill.current = "";
+      }
+    }
+    fill(prefill.current);
+    const onPrefill = (event: Event) => fill((event as CustomEvent<string>).detail);
+    window.addEventListener(ASK_PREFILL_EVENT, onPrefill);
+    return () => window.removeEventListener(ASK_PREFILL_EVENT, onPrefill);
+  }, []);
 
   const askSuggestion = (text: string) => {
     if (!input.current || !form.current) return;
@@ -64,7 +90,7 @@ export function ChatPanel({ suggestions, pages }: { suggestions: string[]; pages
             {turn.answer ? (
               <AnswerCard answer={turn.answer} pages={pages} />
             ) : (
-              <p role="alert" className="text-negative">
+              <p role="alert" className="text-negative-text">
                 {turn.error}
               </p>
             )}
@@ -88,7 +114,7 @@ export function ChatPanel({ suggestions, pages }: { suggestions: string[]; pages
           maxLength={1000}
           rows={3}
           placeholder="For example: what is the late delivery rate by customer state?"
-          className="rounded-md border border-control bg-surface px-3 py-2 text-base text-ink"
+          className="rounded-control border border-control bg-surface px-3 py-2 text-md text-ink"
           onKeyDown={(event) => {
             if (event.key === "Enter" && !event.shiftKey) {
               event.preventDefault();
@@ -100,7 +126,7 @@ export function ChatPanel({ suggestions, pages }: { suggestions: string[]; pages
           <button
             type="submit"
             disabled={pending}
-            className="rounded-md bg-brand px-4 py-2 font-semibold text-white hover:bg-brand-strong disabled:opacity-60"
+            className="rounded-control bg-brand px-4 py-2 font-semibold text-on-brand hover:bg-brand-strong hover:text-surface disabled:opacity-60"
           >
             {pending ? "Answering…" : "Ask"}
           </button>
@@ -111,7 +137,7 @@ export function ChatPanel({ suggestions, pages }: { suggestions: string[]; pages
               value="new-conversation"
               formNoValidate
               disabled={pending}
-              className="rounded-md border border-control px-4 py-2 text-ink hover:bg-brand-wash"
+              className="rounded-control border border-control px-4 py-2 text-ink hover:bg-brand-wash"
             >
               New conversation
             </button>

@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 
-import { CHART_COLORS, SEQUENTIAL } from "@/lib/theme/tokens";
+import { useChartTheme } from "./use-chart-theme";
 
 import { EChart, escapeHtml } from "./echart";
 import { axisLabel, type ValueKind } from "./value-format";
@@ -24,6 +24,7 @@ interface HeatmapProps {
 
 /** Magnitude as one hue, light → dark (the sequential ramp from the tokens). */
 export function HeatmapChart({ xLabels, yLabels, cells, kind, description }: HeatmapProps) {
+  const C = useChartTheme();
   const option = useMemo(() => {
     const max = Math.max(1, ...cells.map((c) => c.value));
     return {
@@ -34,7 +35,7 @@ export function HeatmapChart({ xLabels, yLabels, cells, kind, description }: Hea
         splitArea: { show: false },
         axisTick: { show: false },
         axisLine: { show: false },
-        axisLabel: { color: CHART_COLORS.axis, hideOverlap: true },
+        axisLabel: { color: C.axis, hideOverlap: true },
       },
       yAxis: {
         type: "category",
@@ -43,7 +44,7 @@ export function HeatmapChart({ xLabels, yLabels, cells, kind, description }: Hea
         inverse: true,
         axisTick: { show: false },
         axisLine: { show: false },
-        axisLabel: { color: CHART_COLORS.text, width: 170, overflow: "truncate" },
+        axisLabel: { color: C.text, width: 170, overflow: "truncate" },
       },
       visualMap: {
         // Colour by the value (index 2), not the display string after it.
@@ -57,9 +58,9 @@ export function HeatmapChart({ xLabels, yLabels, cells, kind, description }: Hea
         bottom: 0,
         itemWidth: 12,
         itemHeight: 160,
-        inRange: { color: [...SEQUENTIAL] },
+        inRange: { color: C.sequential },
         formatter: (v: number) => axisLabel(kind, v),
-        textStyle: { color: CHART_COLORS.axis },
+        textStyle: { color: C.axis },
       },
       tooltip: {
         trigger: "item",
@@ -72,12 +73,12 @@ export function HeatmapChart({ xLabels, yLabels, cells, kind, description }: Hea
         {
           type: "heatmap",
           data: cells.map((c) => [c.x, c.y, c.value, c.display]),
-          itemStyle: { borderColor: CHART_COLORS.gap, borderWidth: 2 },
-          emphasis: { itemStyle: { borderColor: CHART_COLORS.text, borderWidth: 1 } },
+          itemStyle: { borderColor: C.gap, borderWidth: 2 },
+          emphasis: { itemStyle: { borderColor: C.text, borderWidth: 1 } },
         },
       ],
     };
-  }, [xLabels, yLabels, cells, kind]);
+  }, [C, xLabels, yLabels, cells, kind]);
 
   return (
     <EChart

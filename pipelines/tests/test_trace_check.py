@@ -73,12 +73,18 @@ def test_sums_and_score_counts() -> None:
 def test_every_checked_chart_has_what_the_check_needs() -> None:
     charts = json.loads(REGISTRY.read_text())["charts"]
     checked = [c for c in charts if c.get("check")]
-    assert len(checked) == 16
-    assert [c["id"] for c in checked if c["check"].get("aov_views")] == ["sales-headline"]
+    # 16 from Phase 3, plus 8 Overview entries and the Sales and Delivery maps (Phase 4.5).
+    assert len(checked) == 26
+    assert [c["id"] for c in checked if c["check"].get("aov_views")] == [
+        "overview-sales-periods",
+        "sales-headline",
+    ]
+    known = {"sales_current", "sales_previous", "outcome_current", "outcome_previous"}
     for chart in checked:
         assert chart["check"]["kind"] in {"sum", "rows", "score_counts"}
         if chart["check"]["kind"] != "score_counts":
             assert chart["check"]["fields"]
+        assert set(chart["check"].get("periods", [])) <= known
 
 
 def test_aov_is_compared_to_the_cent() -> None:
@@ -99,3 +105,36 @@ def test_the_web_headline_aov_runs_the_pages_code() -> None:
     ]
     assert web_headline_aov(rows) == "145.73"
     assert web_headline_aov([]) is None
+
+
+def test_overview_periods_match_the_web_rule() -> None:
+    """Same spans as apps/web/src/lib/overview.test.ts."""
+    from datetime import date
+
+    from coreops_pipelines.trace_check import overview_periods
+
+    p = overview_periods(date(2018, 8, 19), date(2018, 7, 1), date(2017, 1, 1))
+    assert p["sales_current"] == {"date_from": "2018-05-22", "date_to": "2018-08-19"}
+    assert p["sales_previous"] == {"date_from": "2018-02-21", "date_to": "2018-05-21"}
+    assert p["outcome_current"] == {"date_from": "2018-04-03", "date_to": "2018-07-01"}
+    assert p["outcome_previous"] == {"date_from": "2018-01-03", "date_to": "2018-04-02"}
+
+
+def test_overview_periods_never_start_before_the_core_window() -> None:
+    from datetime import date
+
+    from coreops_pipelines.trace_check import overview_periods
+
+    p = overview_periods(date(2017, 3, 1), date(2017, 3, 1), date(2017, 1, 1))
+    assert p["sales_previous"]["date_from"] == "2017-01-01"
+
+
+def test_charts_with_periods_are_checked_once_per_period() -> None:
+    from coreops_pipelines.trace_check import windows_for
+
+    core = {"date_from": "2017-01-01", "date_to": "2018-08-19"}
+    periods = {"a": {"date_from": "x", "date_to": "y"}, "b": {"date_from": "z", "date_to": "w"}}
+    plain = {"id": "c1", "check": {"kind": "sum"}}
+    split = {"id": "c2", "check": {"kind": "sum", "periods": ["a", "b"]}}
+    assert windows_for(plain, core, periods) == [("c1", core)]
+    assert windows_for(split, core, periods) == [("c2[a]", periods["a"]), ("c2[b]", periods["b"])]

@@ -13,7 +13,7 @@ from sqlalchemy import ColumnElement, Date, Integer, cast, func, select
 
 from coreops_api.auth.deps import require
 from coreops_api.auth.permissions import Permission
-from coreops_api.db import ReadConn
+from coreops_api.db import ReadEngine, read_only
 from coreops_api.marts.params import DateRangeQuery, PageQuery, StateCode, StrictQuery
 from coreops_api.marts.query import (
     Listing,
@@ -65,25 +65,30 @@ class DeliveriesQuery(PageQuery, DateRangeQuery):
     dependencies=[Depends(require(Permission.ORDERS_READ))],
 )
 def list_deliveries(
-    conn: ReadConn, q: Annotated[DeliveriesQuery, Query()]
+    engine: ReadEngine, q: Annotated[DeliveriesQuery, Query()]
 ) -> Paged[DeliveryRecord]:
-    stmt = select(t).where(
-        window_clause(t, q.window),
-        maturity_clause(t, q.maturity),
-        *date_filters(t.c.purchase_date, q),
-        *equals_filters(
-            t,
-            {"seller_state": q.seller_state, "customer_state": q.customer_state, "route": q.route},
-        ),
-    )
-    for flag in ("is_late", "has_date_anomaly"):
-        value = getattr(q, flag)
-        if value is not None:
-            stmt = stmt.where(t.c[flag].is_(value))
-    ordered = stmt.order_by(*order_by(t, q, ["order_id"]))
-    data, page = fetch_page(conn, ordered, q, DeliveryRecord)
-    scope = Scope.from_meta(read_meta(conn), window=q.window, maturity=q.maturity)
-    return Paged(data=data, page=page, scope=scope)
+    with read_only(engine) as conn:
+        stmt = select(t).where(
+            window_clause(t, q.window),
+            maturity_clause(t, q.maturity),
+            *date_filters(t.c.purchase_date, q),
+            *equals_filters(
+                t,
+                {
+                    "seller_state": q.seller_state,
+                    "customer_state": q.customer_state,
+                    "route": q.route,
+                },
+            ),
+        )
+        for flag in ("is_late", "has_date_anomaly"):
+            value = getattr(q, flag)
+            if value is not None:
+                stmt = stmt.where(t.c[flag].is_(value))
+        ordered = stmt.order_by(*order_by(t, q, ["order_id"]))
+        data, page = fetch_page(conn, ordered, q, DeliveryRecord)
+        scope = Scope.from_meta(read_meta(conn), window=q.window, maturity=q.maturity)
+        return Paged(data=data, page=page, scope=scope)
 
 
 class DeliveryGroup(StrEnum):
@@ -128,29 +133,34 @@ DELIVERY_METRICS = (
     dependencies=[Depends(require(Permission.SUMMARY_READ))],
 )
 def delivery_summary(
-    conn: ReadConn, q: Annotated[DeliverySummaryQuery, Query()]
+    engine: ReadEngine, q: Annotated[DeliverySummaryQuery, Query()]
 ) -> Listing[DeliverySummary]:
     """A range that runs past the maturity cut is clipped (see `scope.effective_date_*`). A
     range with no mature orders gives null metrics and n = 0, never 0."""
-    meta = read_meta(conn)
-    start, end = outcome_range(meta, q.date_from, q.date_to)
-    group = _group_column(q.group_by)
-    columns = [*DELIVERY_METRICS] if group is None else [group.label("group"), *DELIVERY_METRICS]
-    stmt = select(*columns).where(
-        mature_only(t),
-        t.c.purchase_date.between(start, end),
-        *equals_filters(t, {"customer_state": q.customer_state, "seller_state": q.seller_state}),
-    )
-    if group is not None:
-        stmt = stmt.group_by(group).order_by(group)
-    rows = fetch_capped(conn, stmt)
-    data = [
-        DeliverySummary.model_validate(
-            {**row._mapping, "group": group_label(row._mapping.get("group"))}
+    with read_only(engine) as conn:
+        meta = read_meta(conn)
+        start, end = outcome_range(meta, q.date_from, q.date_to)
+        group = _group_column(q.group_by)
+        columns = (
+            [*DELIVERY_METRICS] if group is None else [group.label("group"), *DELIVERY_METRICS]
         )
-        for row in rows
-    ]
-    scope = Scope.from_meta(
-        meta, window=Window.CORE, maturity=Maturity.MATURE, effective=(start, end)
-    )
-    return Listing(data=data, scope=scope)
+        stmt = select(*columns).where(
+            mature_only(t),
+            t.c.purchase_date.between(start, end),
+            *equals_filters(
+                t, {"customer_state": q.customer_state, "seller_state": q.seller_state}
+            ),
+        )
+        if group is not None:
+            stmt = stmt.group_by(group).order_by(group)
+        rows = fetch_capped(conn, stmt)
+        data = [
+            DeliverySummary.model_validate(
+                {**row._mapping, "group": group_label(row._mapping.get("group"))}
+            )
+            for row in rows
+        ]
+        scope = Scope.from_meta(
+            meta, window=Window.CORE, maturity=Maturity.MATURE, effective=(start, end)
+        )
+        return Listing(data=data, scope=scope)

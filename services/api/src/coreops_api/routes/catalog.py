@@ -8,7 +8,7 @@ from sqlalchemy import select
 
 from coreops_api.auth.deps import require
 from coreops_api.auth.permissions import Permission
-from coreops_api.db import ReadConn
+from coreops_api.db import ReadEngine, read_only
 from coreops_api.marts.params import Category, DateRangeQuery, PageQuery
 from coreops_api.marts.query import Paged, date_filters, fetch_page, order_by
 from coreops_api.marts.schemas import DateRecord, ProductRecord
@@ -32,13 +32,16 @@ class ProductsQuery(PageQuery):
 
 
 @router.get("/products", summary="Product records")
-def list_products(conn: ReadConn, q: Annotated[ProductsQuery, Query()]) -> Paged[ProductRecord]:
-    t = dim_products
-    stmt = select(t)
-    if q.category:
-        stmt = stmt.where(t.c.category_en == q.category)
-    data, page = fetch_page(conn, stmt.order_by(*order_by(t, q, ["product_id"])), q, ProductRecord)
-    return Paged(data=data, page=page, scope=Scope.from_meta(read_meta(conn)))
+def list_products(engine: ReadEngine, q: Annotated[ProductsQuery, Query()]) -> Paged[ProductRecord]:
+    with read_only(engine) as conn:
+        t = dim_products
+        stmt = select(t)
+        if q.category:
+            stmt = stmt.where(t.c.category_en == q.category)
+        data, page = fetch_page(
+            conn, stmt.order_by(*order_by(t, q, ["product_id"])), q, ProductRecord
+        )
+        return Paged(data=data, page=page, scope=Scope.from_meta(read_meta(conn)))
 
 
 class DatesQuery(PageQuery, DateRangeQuery):
@@ -49,8 +52,9 @@ class DatesQuery(PageQuery, DateRangeQuery):
 
 
 @router.get("/dates", summary="The calendar, with each day's window")
-def list_dates(conn: ReadConn, q: Annotated[DatesQuery, Query()]) -> Paged[DateRecord]:
-    t = dim_date
-    stmt = select(t).where(window_clause(t, q.window), *date_filters(t.c.date_day, q))
-    data, page = fetch_page(conn, stmt.order_by(*order_by(t, q, ["date_day"])), q, DateRecord)
-    return Paged(data=data, page=page, scope=Scope.from_meta(read_meta(conn), window=q.window))
+def list_dates(engine: ReadEngine, q: Annotated[DatesQuery, Query()]) -> Paged[DateRecord]:
+    with read_only(engine) as conn:
+        t = dim_date
+        stmt = select(t).where(window_clause(t, q.window), *date_filters(t.c.date_day, q))
+        data, page = fetch_page(conn, stmt.order_by(*order_by(t, q, ["date_day"])), q, DateRecord)
+        return Paged(data=data, page=page, scope=Scope.from_meta(read_meta(conn), window=q.window))

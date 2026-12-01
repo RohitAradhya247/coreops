@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 
-import { CHART_COLORS } from "@/lib/theme/tokens";
+import { useChartTheme } from "./use-chart-theme";
 
 import { EChart, escapeHtml } from "./echart";
 import { axisLabel, type ValueKind } from "./value-format";
@@ -27,6 +27,7 @@ interface ScatterProps {
 
 /** One series of dots with a 2px surface ring so overlapping dots stay distinct. */
 export function ScatterChart({ points, xKind, yKind, xName, yName, description }: ScatterProps) {
+  const C = useChartTheme();
   const option = useMemo(() => {
     const maxSize = Math.max(1, ...points.map((p) => p.size));
     return {
@@ -36,17 +37,17 @@ export function ScatterChart({ points, xKind, yKind, xName, yName, description }
         name: xName,
         nameLocation: "middle",
         nameGap: 32,
-        nameTextStyle: { color: CHART_COLORS.text },
-        axisLabel: { formatter: (v: number) => axisLabel(xKind, v), color: CHART_COLORS.axis },
-        splitLine: { lineStyle: { color: CHART_COLORS.grid } },
+        nameTextStyle: { color: C.text },
+        axisLabel: { formatter: (v: number) => axisLabel(xKind, v), color: C.axis },
+        splitLine: { lineStyle: { color: C.grid } },
       },
       yAxis: {
         type: "value",
         name: yName,
-        nameTextStyle: { color: CHART_COLORS.text, align: "left" },
+        nameTextStyle: { color: C.text, align: "left" },
         scale: true,
-        axisLabel: { formatter: (v: number) => axisLabel(yKind, v), color: CHART_COLORS.axis },
-        splitLine: { lineStyle: { color: CHART_COLORS.grid } },
+        axisLabel: { formatter: (v: number) => axisLabel(yKind, v), color: C.axis },
+        splitLine: { lineStyle: { color: C.grid } },
       },
       tooltip: {
         trigger: "item",
@@ -61,15 +62,15 @@ export function ScatterChart({ points, xKind, yKind, xName, yName, description }
           symbolSize: (_: unknown, p: { dataIndex: number }) =>
             8 + 20 * Math.sqrt(points[p.dataIndex].size / maxSize),
           itemStyle: {
-            color: CHART_COLORS.series,
+            color: C.series,
             opacity: 0.75,
-            borderColor: CHART_COLORS.gap,
+            borderColor: C.gap,
             borderWidth: 2,
           },
         },
       ],
     };
-  }, [points, xKind, yKind, xName, yName]);
+  }, [C, points, xKind, yKind, xName, yName]);
 
   return <EChart option={option} description={description} height={380} />;
 }

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 
 import type { Scope } from "@/lib/api/types";
 import { formatDay } from "@/lib/format/dates";
@@ -9,6 +9,8 @@ import { DataTable, type TableData } from "./data-table";
 interface ChartFrameProps {
   /** Chart id in src/lib/trace/charts.json. */
   chartId: string;
+  /** Further registry entries this panel reads (e.g. a card's sparkline); shown in Source too. */
+  alsoChartIds?: string[];
   title: string;
   subtitle?: string;
   /** The requests actually made, as requestLine() writes them. */
@@ -20,15 +22,22 @@ interface ChartFrameProps {
   children: ReactNode;
   /** Two-column charts sit side by side on wide screens. */
   wide?: boolean;
+  /** Heading level: 2 for page sections, 3 inside a group (Overview cards). */
+  level?: 2 | 3;
 }
 
+const TOGGLE =
+  "inline-flex cursor-pointer list-none items-center rounded-control border border-rule px-2 py-0.5 text-xs text-brand-strong hover:border-control hover:bg-sunken [&::-webkit-details-marker]:hidden";
+
 /**
- * One chart with everything needed to trust it: what was filtered, any clipping or sample
- * notes, the numbers as a table, and its Source (request, mart, SQL). <details> elements work
- * with the keyboard and without JavaScript.
+ * One chart with everything needed to trust it, in a light panel: the title, any clipping or
+ * sample notes (ochre left rule), the chart, and a footer that is always the home of "Filters
+ * applied", the numbers as a table and the Source (request, mart, SQL). <details> elements work
+ * with the keyboard and without JavaScript; an open one spans the panel under the footer.
  */
 export function ChartFrame({
   chartId,
+  alsoChartIds = [],
   title,
   subtitle,
   requests,
@@ -38,46 +47,48 @@ export function ChartFrame({
   table,
   children,
   wide = false,
+  level = 2,
 }: ChartFrameProps) {
-  const spec = chartSpec(chartId);
+  const specs = [chartSpec(chartId), ...alsoChartIds.map(chartSpec)];
   const headingId = `${chartId}-title`;
+  const Heading = level === 2 ? "h2" : "h3";
   return (
     <section
       aria-labelledby={headingId}
       data-chart={chartId}
-      className={`flex min-w-0 flex-col gap-3 border-t border-rule pt-5 ${wide ? "lg:col-span-2" : ""}`}
+      className={`flex min-w-0 flex-col gap-4 rounded-panel border border-rule bg-surface p-4 sm:p-5 ${wide ? "lg:col-span-2" : ""}`}
     >
       <div>
-        <h2 id={headingId} className="text-lg font-semibold text-ink">
+        <Heading id={headingId} className="text-lg font-semibold text-ink">
           {title}
-        </h2>
+        </Heading>
         {subtitle && <p className="text-sm text-ink-secondary">{subtitle}</p>}
       </div>
       {notes.length > 0 && (
-        <ul className="flex flex-col gap-1 text-sm text-caution-text">
+        <ul className="flex flex-col gap-1.5 text-sm text-caution-text">
           {notes.map((note) => (
-            <li key={note}>{note}</li>
+            <li key={note} className="border-l-2 border-caution pl-3">
+              {note}
+            </li>
           ))}
         </ul>
       )}
       <div className="min-w-0">{children}</div>
-      <p className="text-xs text-ink-muted">Filters applied: {filtersApplied.join(" · ")}</p>
-      <div className="flex flex-col gap-2 text-sm">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-rule pt-3">
+        <p className="min-w-0 flex-1 basis-64 text-xs text-ink-muted">
+          Filters applied: {filtersApplied.join(" · ")}
+        </p>
         {table && table.rows.length > 0 && (
-          <details className="group">
-            <summary className="cursor-pointer text-brand-strong underline-offset-4 hover:underline">
-              Show the numbers as a table
-            </summary>
-            <div className="mt-2">
+          <details className="group open:order-last open:basis-full">
+            <summary className={TOGGLE}>Show the numbers as a table</summary>
+            <div className="mt-3">
               <DataTable caption={title} table={table} />
             </div>
           </details>
         )}
-        <details>
-          <summary className="cursor-pointer text-brand-strong underline-offset-4 hover:underline">
-            Source
-          </summary>
-          <dl className="mt-2 grid gap-x-4 gap-y-2 rounded-md bg-surface p-3 text-xs text-ink-secondary sm:grid-cols-[8rem_1fr]">
+        <details className="open:order-last open:basis-full">
+          <summary className={TOGGLE}>Source</summary>
+          <dl className="mt-3 grid gap-x-4 gap-y-2 rounded-control bg-sunken p-3 text-xs text-ink-secondary sm:grid-cols-[8rem_1fr]">
             <dt className="font-semibold text-ink">
               {requests.length > 1 ? "Requests" : "Request"}
             </dt>
@@ -88,24 +99,29 @@ export function ChartFrame({
                 </code>
               ))}
             </dd>
-            <dt className="font-semibold text-ink">Mart</dt>
-            <dd>
-              <code className="text-ink">{spec.mart}</code>
-            </dd>
             {scope && (
               <>
                 <dt className="font-semibold text-ink">Scope</dt>
                 <dd>{describeScope(scope)}</dd>
               </>
             )}
-            <dt className="font-semibold text-ink">In the web app</dt>
-            <dd>{spec.web}</dd>
-            <dt className="font-semibold text-ink">Equivalent SQL</dt>
-            <dd className="min-w-0">
-              <pre className="overflow-x-auto whitespace-pre-wrap break-words text-ink">
-                {spec.sql}
-              </pre>
-            </dd>
+            {specs.map((spec) => (
+              <Fragment key={spec.id}>
+                <dt className="font-semibold text-ink">Mart</dt>
+                <dd>
+                  <code className="text-ink">{spec.mart}</code>
+                  {specs.length > 1 && <span> ({spec.id})</span>}
+                </dd>
+                <dt className="font-semibold text-ink">In the web app</dt>
+                <dd>{spec.web}</dd>
+                <dt className="font-semibold text-ink">Equivalent SQL</dt>
+                <dd className="min-w-0">
+                  <pre className="overflow-x-auto whitespace-pre-wrap break-words text-ink">
+                    {spec.sql}
+                  </pre>
+                </dd>
+              </Fragment>
+            ))}
           </dl>
         </details>
       </div>

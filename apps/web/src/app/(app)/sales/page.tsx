@@ -83,18 +83,18 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
         resetHref={page.path}
         ignored={ignored}
       />
-      <div className="mt-8 grid grid-cols-1 gap-x-10 gap-y-10 lg:grid-cols-2" key={key}>
+      <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-2" key={key}>
         <Suspense fallback={<ChartSkeleton label="headline figures" height={110} />}>
           <SalesHeadline view={view} />
         </Suspense>
         <Suspense fallback={<ChartSkeleton label="GMV over time" />}>
           <GmvTrend view={view} />
         </Suspense>
-        <Suspense fallback={<ChartSkeleton label="GMV by category" height={460} />}>
-          <GmvByCategory view={view} />
-        </Suspense>
-        <Suspense fallback={<ChartSkeleton label="GMV by customer state" height={460} />}>
+        <Suspense fallback={<ChartSkeleton label="GMV by customer state" height={780} />}>
           <GmvByState view={view} />
+        </Suspense>
+        <Suspense fallback={<ChartSkeleton label="GMV by category" height={460} />}>
+          <GmvByCategory view={view} wide />
         </Suspense>
         <Suspense fallback={<ChartSkeleton label="GMV by category and month" height={400} />}>
           <CategoryMonthHeatmap view={view} />

@@ -16,7 +16,8 @@ import math
 import re
 import subprocess
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -192,6 +193,48 @@ def check_aov_views(
     return len(views), differences
 
 
+PERIOD_DAYS = 90
+
+
+def overview_periods(
+    as_of: date, mature_through: date, core_start: date
+) -> dict[str, dict[str, str]]:
+    """The Overview page's periods (apps/web/src/lib/overview.ts), resolved the same way.
+
+    Sales periods end on the as-of date, outcome periods on the maturity cut-off; each is 90
+    days, against the 90 days before, never starting before the core window.
+    """
+
+    def pair(end: date) -> tuple[dict[str, str], dict[str, str]]:
+        def span(first: date, last: date) -> dict[str, str]:
+            return {"date_from": max(first, core_start).isoformat(), "date_to": last.isoformat()}
+
+        current = span(end - timedelta(days=PERIOD_DAYS - 1), end)
+        previous = span(
+            end - timedelta(days=2 * PERIOD_DAYS - 1), end - timedelta(days=PERIOD_DAYS)
+        )
+        return current, previous
+
+    sales_current, sales_previous = pair(as_of)
+    outcome_current, outcome_previous = pair(mature_through)
+    return {
+        "sales_current": sales_current,
+        "sales_previous": sales_previous,
+        "outcome_current": outcome_current,
+        "outcome_previous": outcome_previous,
+    }
+
+
+def windows_for(
+    chart: dict[str, Any], core: dict[str, str], periods: dict[str, dict[str, str]]
+) -> list[tuple[str, dict[str, str]]]:
+    """The date ranges one chart is checked over: its listed periods, or the core window."""
+    names = chart["check"].get("periods")
+    if not names:
+        return [(chart["id"], core)]
+    return [(f"{chart['id']}[{name}]", periods[name]) for name in names]
+
+
 def check_chart(
     chart: dict[str, Any], conn: psycopg.Connection[Any], api: ApiClient, window: dict[str, str]
 ) -> Outcome:
@@ -230,10 +273,17 @@ def main() -> int:
         conn.execute("SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY")
         with conn.cursor() as cur:
             cur.execute(
-                "SELECT core_window_start::text, core_window_end::text FROM marts.meta_as_of"
+                "SELECT core_window_start, core_window_end, as_of_date, outcome_mature_through"
+                " FROM marts.meta_as_of"
             )
-            start, end = cur.fetchone()  # type: ignore[misc]
-        outcomes = [check_chart(c, conn, api, {"date_from": start, "date_to": end}) for c in charts]
+            start, end, as_of, mature_through = cur.fetchone()  # type: ignore[misc]
+        core = {"date_from": start.isoformat(), "date_to": end.isoformat()}
+        periods = overview_periods(as_of, mature_through, start)
+        outcomes = [
+            replace(check_chart(c, conn, api, window), chart=label)
+            for c in charts
+            for label, window in windows_for(c, core, periods)
+        ]
     for o in outcomes:
         if o.differences:
             log.error("trace_check_differs", chart=o.chart, differences=o.differences[:10])

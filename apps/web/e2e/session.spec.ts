@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { API_URL, COOKIE_NAME, email, fakeToken, password, signIn } from "./support";
+import { API_URL, COOKIE_NAME, email, fakeToken, openFilters, password, signIn } from "./support";
 
 test("a wrong password says so, without saying which part was wrong", async ({ page }) => {
   await page.goto("/login");
@@ -64,6 +64,7 @@ test("a token the API refuses ends the session the same way", async ({
 
 test("filters live in the URL and survive a reload", async ({ page }) => {
   await signIn(page, "analyst", "/login?next=%2Fdelivery");
+  await openFilters(page);
   await page.getByRole("combobox", { name: "Customer state" }).selectOption("SP");
   await expect(page).toHaveURL(/\/delivery\?.*state=SP/);
   await page.reload();

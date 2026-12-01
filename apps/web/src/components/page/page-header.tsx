@@ -17,11 +17,11 @@ export function PageHeader({
 }) {
   return (
     <header className="flex flex-col gap-3 pb-6">
-      <h1 className="text-3xl font-semibold tracking-tight text-ink sm:text-[2.5rem] sm:leading-tight">
-        {page.title}
-      </h1>
-      <p className="max-w-[65ch] text-lg text-ink-secondary">{page.summary}</p>
-      <DataClock meta={meta} />
+      <h1 className="text-4xl font-semibold text-ink sm:text-5xl">{page.title}</h1>
+      <p className="max-w-[60ch] text-lg text-ink-secondary">{page.summary}</p>
+      <div className="mt-2">
+        <DataClock meta={meta} />
+      </div>
       {children}
     </header>
   );

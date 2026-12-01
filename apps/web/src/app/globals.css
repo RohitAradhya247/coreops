@@ -2,7 +2,17 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-@custom-variant dark (&:is(.dark *));
+/* Dark mode follows data-theme (set from the co_theme cookie) or, with no choice, the system. */
+@custom-variant dark {
+  &:where([data-theme="dark"], [data-theme="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme="light"]), :root:not([data-theme="light"]) *) {
+      @slot;
+    }
+  }
+}
 
 @theme inline {
   --color-background: var(--background);
@@ -18,13 +28,49 @@
   --color-brand-wash: var(--co-primary-wash);
   --color-negative: var(--co-negative);
   --color-negative-wash: var(--co-negative-wash);
+  --color-negative-text: var(--co-negative-text);
   --color-caution: var(--co-caution);
   --color-caution-text: var(--co-caution-text);
   --color-caution-wash: var(--co-caution-wash);
+  --color-sunken: var(--co-sunken);
+  --color-on-brand: var(--co-on-primary);
+  --color-hero: var(--co-hero);
+  --color-hero-ink: var(--co-hero-ink);
+  --color-hero-ink-muted: var(--co-hero-ink-muted);
+  --color-contour: var(--co-contour);
+  --color-contour-strong: var(--co-contour-strong);
+  --color-scrim: var(--co-scrim);
+  /* Type scale, radius, elevation and motion from tokens.ts. */
+  --text-xs: var(--co-text-xs);
+  --text-xs--line-height: var(--co-leading-xs);
+  --text-sm: var(--co-text-sm);
+  --text-sm--line-height: var(--co-leading-sm);
+  --text-base: var(--co-text-base);
+  --text-base--line-height: var(--co-leading-base);
+  --text-md: var(--co-text-md);
+  --text-md--line-height: var(--co-leading-md);
+  --text-lg: var(--co-text-lg);
+  --text-lg--line-height: var(--co-leading-lg);
+  --text-xl: var(--co-text-xl);
+  --text-xl--line-height: var(--co-leading-xl);
+  --text-2xl: var(--co-text-2xl);
+  --text-2xl--line-height: var(--co-leading-2xl);
+  --text-3xl: var(--co-text-3xl);
+  --text-3xl--line-height: var(--co-leading-3xl);
+  --text-4xl: var(--co-text-4xl);
+  --text-4xl--line-height: var(--co-leading-4xl);
+  --text-5xl: var(--co-text-5xl);
+  --text-5xl--line-height: var(--co-leading-5xl);
+  --radius-control: var(--co-radius-control);
+  --radius-panel: var(--co-radius-panel);
+  --radius-dialog: var(--co-radius-dialog);
+  --shadow-popover: var(--co-shadow-popover);
+  --ease-standard: var(--co-motion-ease);
   --color-foreground: var(--foreground);
   /* Source Sans 3, self-hosted by next/font (no runtime font requests); system fallback. */
+  /* Instrument Sans, self-hosted by next/font (no runtime font requests); system fallback. */
   --font-sans:
-    var(--font-source-sans), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    var(--font-instrument), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --font-heading: var(--font-sans);
   --color-ring: var(--ring);
@@ -53,8 +99,8 @@
 }
 
 /*
- * Colours come from src/lib/theme/tokens.ts (the root layout sets them as --co-* on <html>).
- * These map the shadcn variables onto them. Light theme only in Phase 3.
+ * Colours come from src/lib/theme/tokens.ts (the root layout's token <style> sets --co-* for
+ * light and dark). These map the shadcn variables onto them.
  */
 :root {
   --background: var(--co-paper);
@@ -64,7 +110,7 @@
   --popover: var(--co-surface);
   --popover-foreground: var(--co-ink);
   --primary: var(--co-primary);
-  --primary-foreground: var(--co-surface);
+  --primary-foreground: var(--co-on-primary);
   --secondary: var(--co-primary-wash);
   --secondary-foreground: var(--co-primary-strong);
   --muted: var(--co-primary-wash);
@@ -75,7 +121,7 @@
   --border: var(--co-rule);
   --input: var(--co-control);
   --ring: var(--co-primary);
-  --radius: 0.375rem;
+  --radius: 0.5rem;
 }
 
 @layer base {
