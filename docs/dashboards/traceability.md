@@ -108,7 +108,7 @@ SELECT date_trunc('month', r.purchase_date)::date AS "group", count(*) AS review
 - **Filters → parameters:** none
 - **Periods:** `sales_current`
 - **Mart:** `marts.fct_daily_sales_by_category_state` (columns: `customer_state`, `gmv_brl`, `items`)
-- **Computed in the web app:** Shades each state by its GMV in the current 90-day sales period (sequential ramp); the table lists every state.
+- **Computed in the web app:** Colours each state by its class: five classes at the quintiles of the state GMVs in the current 90-day sales period (lib/classes.ts), with the class edges in the legend; ranked bars of the same rows beside the map; the table lists every state.
 - **Checked by `make trace-check`:** yes
 
 ```sql
@@ -213,7 +213,7 @@ SELECT category_en, sum(items) AS items, sum(gmv_brl) AS gmv_brl FROM marts.fct_
 - **Fixed parameters:** `window=core`, `group_by=customer_state`
 - **Filters → parameters:** `from` → `date_from`, `to` → `date_to`, `state` → `customer_state`, `category` → `category`
 - **Mart:** `marts.fct_daily_sales_by_category_state` (columns: `customer_state`, `gmv_brl`, `items`)
-- **Computed in the web app:** None: one bar per row.
+- **Computed in the web app:** None: one bar per row. Shown beside the map of the same rows (sales-map) in one panel.
 - **Checked by `make trace-check`:** yes
 
 ```sql
@@ -227,7 +227,7 @@ SELECT customer_state, sum(items) AS items, sum(gmv_brl) AS gmv_brl FROM marts.f
 - **Fixed parameters:** `window=core`, `group_by=customer_state`
 - **Filters → parameters:** `from` → `date_from`, `to` → `date_to`, `state` → `customer_state`, `category` → `category`
 - **Mart:** `marts.fct_daily_sales_by_category_state` (columns: `customer_state`, `gmv_brl`, `items`)
-- **Computed in the web app:** Shades each state by its GMV in the selected range (sequential ramp), from the same rows as the GMV by customer state bars; the table lists every state.
+- **Computed in the web app:** The same rows as the GMV by customer state bars, in the same panel. Each state is coloured by its class: five classes at the quintiles of the state values (lib/classes.ts), with the class edges in the legend; the table lists every state.
 - **Checked by `make trace-check`:** yes
 
 ```sql

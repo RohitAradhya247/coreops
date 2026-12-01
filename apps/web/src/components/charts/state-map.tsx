@@ -3,6 +3,8 @@
 import * as echarts from "echarts/core";
 import { useMemo } from "react";
 
+import { classOf, quantileClasses, type ColourClass } from "@/lib/classes";
+
 import shapes from "@/lib/geo/brazil-states.json";
 import type { ChartColors } from "@/lib/theme/tokens";
 
@@ -29,7 +31,44 @@ interface StateMapProps {
   kind: ValueKind;
   /** "negative" for measures where more is worse (late rate). */
   tone?: "sequential" | "negative";
+  /**
+   * "quintile": five classes at the quintiles of the state values, so states other than a
+   * dominant one can be told apart (GMV). "linear": a continuous scale (late rate).
+   */
+  scale?: "linear" | "quintile";
   description: string;
+  /** Take the height of the grid cell (beside the ranked bars), at least 380 px. */
+  fill?: boolean;
+}
+
+/** The quintile legend: one swatch and its class edges per class, in HTML so it wraps. */
+function ClassLegend({
+  classes,
+  ramp,
+  kind,
+}: {
+  classes: ColourClass[];
+  ramp: string[];
+  kind: ValueKind;
+}) {
+  return (
+    <ul
+      aria-label="Colour classes (quintiles of the state values)"
+      className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-ink-secondary"
+    >
+      {classes.map((c) => (
+        <li key={`${c.min}-${c.max}`} className="flex items-center gap-1.5">
+          {/* The swatch colour is a token value from useChartTheme, set as a style. */}
+          <span
+            aria-hidden
+            className="inline-block size-3 rounded-[2px]"
+            style={{ background: ramp[c.step] }}
+          />
+          {axisLabel(kind, c.min)} to {axisLabel(kind, c.max)}
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 const hatch = (C: ChartColors) => ({
@@ -45,11 +84,29 @@ const hatch = (C: ChartColors) => ({
  * cases are hatched and say "Small sample" in the tooltip; states with no value are drawn in the
  * panel colour, hatched, and say "No data". The panel's table lists every state with its n.
  */
-export function StateMap({ data, kind, tone = "sequential", description }: StateMapProps) {
+export function StateMap({
+  data,
+  kind,
+  tone = "sequential",
+  scale = "linear",
+  description,
+  fill = false,
+}: StateMapProps) {
   const C = useChartTheme();
+  const ramp = tone === "negative" ? C.sequentialNegative : C.sequential;
+  const classes = useMemo(
+    () =>
+      scale === "quintile"
+        ? quantileClasses(
+            data.map((d) => d.value).filter((v): v is number => v !== null),
+            5,
+            ramp.length,
+          )
+        : [],
+    [data, scale, ramp.length],
+  );
   const option = useMemo(() => {
     ensureMap();
-    const ramp = tone === "negative" ? C.sequentialNegative : C.sequential;
     const values = data.map((d) => d.value).filter((v): v is number => v !== null);
     const max = values.length ? Math.max(...values) : 1;
     const min = values.length ? Math.min(...values) : 0;
@@ -69,21 +126,29 @@ export function StateMap({ data, kind, tone = "sequential", description }: State
           return [`<strong>${escapeHtml(title)}</strong>`, ...rest.map(escapeHtml)].join("<br/>");
         },
       },
-      visualMap: {
-        type: "continuous",
-        min: kind === "brl" || kind === "count" ? 0 : min,
-        max,
-        calculable: false,
-        orient: "horizontal",
-        left: "center",
-        bottom: 0,
-        itemWidth: 12,
-        itemHeight: 160,
-        text: [axisLabel(kind, max), axisLabel(kind, kind === "brl" || kind === "count" ? 0 : min)],
-        textStyle: { color: C.axis },
-        inRange: { color: ramp },
-        seriesIndex: 0,
-      },
+      // Linear: a continuous ECharts scale. Quintile: each state's class colour is set on the
+      // state itself and the legend is HTML (ClassLegend), so there is no visualMap.
+      visualMap:
+        scale === "quintile"
+          ? undefined
+          : {
+              type: "continuous",
+              min: kind === "brl" || kind === "count" ? 0 : min,
+              max,
+              calculable: false,
+              orient: "horizontal",
+              left: "center",
+              bottom: 0,
+              itemWidth: 12,
+              itemHeight: 160,
+              text: [
+                axisLabel(kind, max),
+                axisLabel(kind, kind === "brl" || kind === "count" ? 0 : min),
+              ],
+              textStyle: { color: C.axis },
+              inRange: { color: ramp },
+              seriesIndex: 0,
+            },
       series: [
         {
           type: "map",
@@ -91,7 +156,7 @@ export function StateMap({ data, kind, tone = "sequential", description }: State
           nameProperty: "code",
           roam: false,
           top: 8,
-          bottom: 40,
+          bottom: scale === "quintile" ? 8 : 40,
           aspectScale: 1,
           selectedMode: false,
           label: { show: false },
@@ -106,7 +171,12 @@ export function StateMap({ data, kind, tone = "sequential", description }: State
               .map((d) => ({
                 name: d.code,
                 value: d.value,
-                itemStyle: d.small ? { decal: hatch(C) } : undefined,
+                itemStyle: {
+                  ...(scale === "quintile" && d.value !== null
+                    ? { areaColor: ramp[classOf(classes, d.value)?.step ?? 0] }
+                    : {}),
+                  ...(d.small ? { decal: hatch(C) } : {}),
+                },
               })),
             ...noData.map((code) => ({
               name: code,
@@ -121,6 +191,20 @@ export function StateMap({ data, kind, tone = "sequential", description }: State
         },
       ],
     };
-  }, [C, data, kind, tone]);
-  return <EChart option={option} description={description} height={380} />;
+  }, [C, data, kind, ramp, scale, classes]);
+  const chart = (
+    <EChart
+      option={option}
+      description={description}
+      height={fill ? "fill" : 380}
+      minHeight={380}
+    />
+  );
+  if (scale !== "quintile") return fill ? <div className="h-full">{chart}</div> : chart;
+  return (
+    <div className={`flex flex-col gap-2 ${fill ? "h-full" : ""}`}>
+      <div className={fill ? "min-h-0 flex-1" : ""}>{chart}</div>
+      <ClassLegend classes={classes} ramp={ramp} kind={kind} />
+    </div>
+  );
 }

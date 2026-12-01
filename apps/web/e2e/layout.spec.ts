@@ -103,13 +103,19 @@ for (const theme of THEMES) {
   });
 }
 
-test("the Sales map draws all 27 states, each with a shape", async ({ page }) => {
+test("the Sales map panel lists all 27 states, each with a shape, and its classes", async ({
+  page,
+}) => {
   await signIn(page, "exec");
   await page.goto("/sales");
   await chartsSettled(page);
-  const map = page.locator('[data-chart="sales-map"]');
+  const map = page.locator('[data-chart="sales-by-state"]');
   await map.getByText("Show the numbers as a table").click();
   // Every state with sales has a row; the shapes test checks every UF code has an outline.
   await expect(map.locator("tbody tr")).toHaveCount(27);
   await expect(map).toContainText("Shaded by state; area doesn't reflect order volume.");
+  // Quintile classes: five, with their edges in the legend.
+  await expect(map.getByRole("list", { name: /Colour classes/ }).getByRole("listitem")).toHaveCount(
+    5,
+  );
 });

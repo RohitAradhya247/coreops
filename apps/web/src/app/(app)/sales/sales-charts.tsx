@@ -1,6 +1,7 @@
 import { HorizontalBarChart } from "@/components/charts/bar-chart";
 import { HeatmapChart } from "@/components/charts/heatmap-chart";
-import { StateMap, type StateDatum } from "@/components/charts/state-map";
+import { MapWithBars } from "@/components/charts/map-with-bars";
+import type { StateDatum } from "@/components/charts/state-map";
 import { TimeSeriesChart } from "@/components/charts/line-chart";
 import { ChartFrame } from "@/components/dashboard/chart-frame";
 import { Stat, StatRow } from "@/components/dashboard/stat";
@@ -245,10 +246,6 @@ export function GmvByCategory({ view, wide = false }: { view: SalesView; wide?: 
   return categoryStateBars(view, "sales-by-category", "GMV by category", "category", wide);
 }
 
-export function GmvByState({ view }: { view: SalesView }) {
-  return categoryStateBars(view, "sales-by-state", "GMV by customer state", "state");
-}
-
 export async function CategoryMonthHeatmap({ view }: { view: SalesView }) {
   const chartId = "sales-category-month";
   const requests: string[] = [];
@@ -314,9 +311,13 @@ export async function CategoryMonthHeatmap({ view }: { view: SalesView }) {
 /** Every map says this: a big state isn't a big market. */
 export const MAP_NOTE = "Shaded by state; area doesn't reflect order volume.";
 
-/** GMV by customer state as a map, beside the ranked bars of the same rows (sales-by-state). */
-export async function GmvMap({ view }: { view: SalesView }) {
-  const chartId = "sales-map";
+/**
+ * GMV by customer state: the map (five quintile classes) and the ranked bars of the same rows,
+ * side by side in one panel. One request; registry entries sales-by-state (the bars) and
+ * sales-map (the map) describe it.
+ */
+export async function GmvByState({ view }: { view: SalesView }) {
+  const chartId = "sales-by-state";
   const fetched = await salesByCategoryState(
     chartQuery<CategoryStateQuery>(chartId, categoryStateParams(view)),
   );
@@ -328,16 +329,17 @@ export async function GmvMap({ view }: { view: SalesView }) {
       label: stateName(r),
       value: moneyToNumber(r.gmv_brl),
       display: formatBRL(r.gmv_brl),
-      nText: formatN(r.items, "item"),
+      nText: `${formatCount(r.items)} items`,
     }));
   return (
     <ChartFrame
       chartId={chartId}
-      title="GMV by customer state on the map"
+      alsoChartIds={["sales-map"]}
+      title="GMV by customer state"
       requests={[fetched.request]}
       scope={result.ok ? result.data.scope : null}
       filtersApplied={labels(view)}
-      notes={[MAP_NOTE, "The ranked bars beside this map show the same values."]}
+      notes={[MAP_NOTE]}
       table={{
         columns: [
           { key: "name", label: "Customer state" },
@@ -346,17 +348,14 @@ export async function GmvMap({ view }: { view: SalesView }) {
         ],
         rows: data.map((d) => ({ name: d.label, gmv: d.display, items: d.nText ?? "" })),
       }}
+      wide
     >
       {!result.ok ? (
         failureBlock(view, result.failure)
       ) : data.length === 0 ? (
         empty(view)
       ) : (
-        <StateMap
-          data={data}
-          kind="brl"
-          description={`Map of Brazil shading ${data.length} states by GMV, on the scale in the legend; the table lists every value.`}
-        />
+        <MapWithBars data={data} kind="brl" tone="sequential" scale="quintile" what="GMV" />
       )}
     </ChartFrame>
   );

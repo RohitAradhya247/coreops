@@ -26,6 +26,8 @@ export interface KpiCardProps {
   table?: TableData | null;
   /** The sparkline, or a state when its data failed. */
   trend: ReactNode;
+  /** A note about the trend line (partial months), shown beside it, not above the figure. */
+  trendNote?: string | null;
 }
 
 function ChangeLine({ change }: { change: Change }) {
@@ -72,6 +74,7 @@ export function KpiCard({
   notes,
   table,
   trend,
+  trendNote,
 }: KpiCardProps) {
   return (
     <ChartFrame
@@ -84,17 +87,28 @@ export function KpiCard({
       notes={notes}
       table={table}
     >
-      <dl className="flex flex-col gap-3">
-        <Stat label="Last 90 days" value={value} nText={nText} small={smallNow}>
-          <ChangeLine change={change} />
-          <dd className="text-sm text-ink-muted">
-            Previous 90 days: <span className="text-ink-secondary">{previous.value}</span>
-            {previous.nText && <span> ({previous.nText})</span>}
-            {previous.small && <span className="ml-2 text-caution-text">Small sample</span>}
-          </dd>
-        </Stat>
-      </dl>
-      <div className="mt-3">{trend}</div>
+      <div className="@container">
+        <dl className="flex flex-col gap-3 [--co-figure-size:clamp(1.5rem,10cqi,2rem)]">
+          <Stat label="Last 90 days" value={value} nText={nText} small={smallNow}>
+            <ChangeLine change={change} />
+            <dd className="text-sm text-ink-muted">
+              Previous 90 days: <span className="text-ink-secondary">{previous.value}</span>
+              {previous.nText && <span> ({previous.nText})</span>}
+              {previous.small && <span className="ml-2 text-caution-text">Small sample</span>}
+            </dd>
+          </Stat>
+        </dl>
+      </div>
+      {trend && (
+        <figure className="mt-3 flex flex-col gap-1.5">
+          {trend}
+          {trendNote && (
+            <figcaption className="border-l-2 border-caution pl-2 text-xs text-caution-text">
+              Trend line: {trendNote}
+            </figcaption>
+          )}
+        </figure>
+      )}
     </ChartFrame>
   );
 }

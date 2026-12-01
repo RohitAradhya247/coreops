@@ -1,6 +1,6 @@
-import { HorizontalBarChart } from "@/components/charts/bar-chart";
+import { MapWithBars } from "@/components/charts/map-with-bars";
 import { Sparkline } from "@/components/charts/sparkline";
-import { StateMap, type StateDatum } from "@/components/charts/state-map";
+import type { StateDatum } from "@/components/charts/state-map";
 import { ChartFrame } from "@/components/dashboard/chart-frame";
 import { KpiCard } from "@/components/dashboard/kpi-card";
 import { ChartEmpty, ChartError } from "@/components/dashboard/states";
@@ -27,12 +27,7 @@ import {
   type Period,
   type PeriodPair,
 } from "@/lib/overview";
-import {
-  byValueDescending,
-  markPartialMonths,
-  markPartialPeriods,
-  partialNote,
-} from "@/lib/summaries";
+import { markPartialMonths, markPartialPeriods, partialNote } from "@/lib/summaries";
 import {
   chartQuery,
   deliveriesSummary,
@@ -124,10 +119,6 @@ export async function SalesCards({ view }: { view: OverviewView }) {
     ) : (
       failed(view, trend.result.failure)
     );
-  const note = (data: Datum[]) => {
-    const n = partialNote(data);
-    return n ? [n] : [];
-  };
   return (
     <>
       <KpiCard
@@ -139,7 +130,7 @@ export async function SalesCards({ view }: { view: OverviewView }) {
         change={change("percent", a.gmv, b.gmv, null)}
         filtersApplied={filters}
         requests={requests}
-        notes={note(gmvTrend)}
+        trendNote={partialNote(gmvTrend)}
         table={trendTable(gmvTrend, "GMV", "Orders")}
         trend={spark(gmvTrend, "GMV")}
       />
@@ -152,7 +143,7 @@ export async function SalesCards({ view }: { view: OverviewView }) {
         change={change("percent", a.orders, b.orders, null)}
         filtersApplied={filters}
         requests={requests}
-        notes={note(ordersTrend)}
+        trendNote={partialNote(ordersTrend)}
         table={trendTable(ordersTrend, "Orders", "")}
         trend={spark(ordersTrend, "orders")}
       />
@@ -168,9 +159,7 @@ export async function SalesCards({ view }: { view: OverviewView }) {
         change={change("percent", a.aov, b.aov, null)}
         filtersApplied={filters}
         requests={[now.request, before.request]}
-        notes={[
-          "Computed per period as GMV ÷ orders with GMV, to the cent (the Sales page's rule).",
-        ]}
+        notes={["Average order value is GMV divided by orders with GMV."]}
         trend={null}
       />
     </>
@@ -247,10 +236,6 @@ export async function OutcomeCards({
       ) : (
         failed(view, dTrend.result.failure)
       );
-    const note = (data: Datum[]) => {
-      const p = partialNote(data);
-      return p ? [p] : [];
-    };
     cards.push(
       <KpiCard
         key="late"
@@ -268,7 +253,7 @@ export async function OutcomeCards({
         change={change("points", a.late_rate, b.late_rate, "down")}
         filtersApplied={filters}
         requests={requests}
-        notes={note(lateTrend)}
+        trendNote={partialNote(lateTrend)}
         table={trendTable(lateTrend, "Late rate", "Delivered orders")}
         trend={spark(lateTrend, "the late delivery rate")}
       />,
@@ -287,7 +272,7 @@ export async function OutcomeCards({
           change={change("difference", a.avg_delivery_days, b.avg_delivery_days, "down", " days")}
           filtersApplied={filters}
           requests={requests}
-          notes={note(daysTrend)}
+          trendNote={partialNote(daysTrend)}
           table={trendTable(daysTrend, "Average days", "Delivered orders")}
           trend={spark(daysTrend, "average delivery days")}
         />,
@@ -338,7 +323,7 @@ export async function OutcomeCards({
         change={change("difference", a.avg_score, b.avg_score, "up", " points")}
         filtersApplied={filters}
         requests={requests}
-        notes={p ? [p] : []}
+        trendNote={p}
         table={trendTable(scoreTrend, "Average score", "Reviews")}
         trend={spark}
       />,
@@ -364,36 +349,6 @@ export async function OutcomeCards({
 }
 
 // ---- The state map, with the ranked bars beside it ----
-
-/** The map and the same values as ranked bars: area on a map doesn't show volume, bars do. */
-function MapWithBars({
-  data,
-  kind,
-  tone,
-  what,
-}: {
-  data: StateDatum[];
-  kind: "brl" | "percent";
-  tone: "sequential" | "negative";
-  what: string;
-}) {
-  return (
-    <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-      <StateMap
-        data={data}
-        kind={kind}
-        tone={tone}
-        description={`Map of Brazil shading ${data.length} states by ${what}, on the scale in the legend; the table lists every value.`}
-      />
-      <HorizontalBarChart
-        data={byValueDescending(data)}
-        kind={kind}
-        tone={tone === "negative" ? "negative" : "series"}
-        description={`Bar chart of ${what} for ${data.length} states, largest first.`}
-      />
-    </div>
-  );
-}
 
 export const MAP_NOTE = "Shaded by state; area doesn't reflect order volume.";
 
@@ -450,7 +405,13 @@ export async function OverviewMap({
         ) : data.length === 0 ? (
           <ChartEmpty filters={[describePeriod(sales.current)]} clearHref={view.href} />
         ) : (
-          <MapWithBars data={data} kind="brl" tone="sequential" what="GMV in the last 90 days" />
+          <MapWithBars
+            data={data}
+            kind="brl"
+            tone="sequential"
+            scale="quintile"
+            what="GMV in the last 90 days"
+          />
         )}
       </ChartFrame>
     );
@@ -499,6 +460,7 @@ export async function OverviewMap({
           data={data}
           kind="percent"
           tone="negative"
+          scale="linear"
           what="late delivery rate in the last 90 days of mature orders"
         />
       )}

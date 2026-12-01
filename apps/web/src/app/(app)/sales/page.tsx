@@ -15,7 +15,6 @@ import {
   CategoryMonthHeatmap,
   GmvByCategory,
   GmvByState,
-  GmvMap,
   GmvTrend,
   SalesHeadline,
   type SalesView,
@@ -91,12 +90,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
         <Suspense fallback={<ChartSkeleton label="GMV over time" />}>
           <GmvTrend view={view} />
         </Suspense>
-        <Suspense
-          fallback={<ChartSkeleton label="GMV by customer state on the map" height={460} />}
-        >
-          <GmvMap view={view} />
-        </Suspense>
-        <Suspense fallback={<ChartSkeleton label="GMV by customer state" height={460} />}>
+        <Suspense fallback={<ChartSkeleton label="GMV by customer state" height={780} />}>
           <GmvByState view={view} />
         </Suspense>
         <Suspense fallback={<ChartSkeleton label="GMV by category" height={460} />}>

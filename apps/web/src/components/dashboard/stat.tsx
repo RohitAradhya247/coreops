@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Children, type ReactNode } from "react";
 
 interface StatProps {
   label: string;
@@ -18,10 +18,11 @@ interface StatProps {
   children?: ReactNode;
 }
 
-// Fluid size: about 24 px on a phone up to 32 px on a wide screen. The figure may wrap at a
-// space and never overflows its cell (layout.spec.ts checks both at five widths).
+// The figure's size comes from --co-figure-size, which the row (or card) sets from its own
+// width in container units, so four figures fit one row at 1024 px. A figure wraps only at a
+// space ("BRL" / "13,312,577.43"), never inside a number; layout.spec.ts checks at five widths.
 const FIGURE =
-  "text-[clamp(1.5rem,1.15rem+1vw,2rem)] leading-tight font-semibold tracking-[-0.02em] text-ink [overflow-wrap:anywhere]";
+  "text-[length:var(--co-figure-size,2rem)] leading-tight font-semibold tracking-[-0.02em] text-ink";
 
 /** A headline figure. The n sits right under the value in the same quiet treatment everywhere. */
 export function Stat({ label, value, lines, nText, small = false, note, children }: StatProps) {
@@ -58,14 +59,29 @@ export function Stat({ label, value, lines, nText, small = false, note, children
   );
 }
 
-/** A row of headline figures: as many columns as fit at 14rem or more, never overlapping. */
+/**
+ * Grid columns by how many figures there are (Rohit's review, 2026-12-01): four sit in one row
+ * from 1024 px (lg) and two by two below; no figure is ever alone on a row. The figure size
+ * scales with the row's width (cqi), so it fits four across or two across.
+ */
+const LAYOUT: Record<number, string> = {
+  1: "grid-cols-1 [--co-figure-size:clamp(1.5rem,6cqi,2rem)]",
+  2: "grid-cols-2 [--co-figure-size:clamp(1.125rem,6cqi,2rem)]",
+  3: "grid-cols-1 sm:grid-cols-3 [--co-figure-size:clamp(1.25rem,4cqi,2rem)]",
+  4: "grid-cols-2 lg:grid-cols-4 [--co-figure-size:clamp(1.125rem,6cqi,2rem)] lg:[--co-figure-size:clamp(1.125rem,3cqi,2rem)]",
+};
+
+/** A row of headline figures, never overlapping and never one alone on a row. */
 export function StatRow({ label, children }: { label: string; children: ReactNode }) {
+  const count = Children.toArray(children).filter(Boolean).length;
+  const layout =
+    LAYOUT[count] ??
+    "grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] [--co-figure-size:clamp(1.25rem,3cqi,2rem)]";
   return (
-    <dl
-      aria-label={label}
-      className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-x-10 gap-y-6 py-2"
-    >
-      {children}
-    </dl>
+    <div className="@container">
+      <dl aria-label={label} className={`grid gap-x-6 gap-y-6 py-2 ${layout}`}>
+        {children}
+      </dl>
+    </div>
   );
 }

@@ -63,7 +63,9 @@ interface EChartProps {
   option: EChartsCoreOption;
   /** One sentence describing the chart, for screen readers (the data table has the detail). */
   description: string;
-  height: number;
+  /** Pixels, or "fill" to take the height of its container (at least `minHeight`). */
+  height: number | "fill";
+  minHeight?: number;
 }
 
 /**
@@ -75,7 +77,7 @@ interface EChartProps {
  * resize) is drawn. The e2e helper chartsSettled() waits for it and for drawn marks, so a
  * screenshot can't catch a blank or half-drawn chart.
  */
-export function EChart({ option, description, height }: EChartProps) {
+export function EChart({ option, description, height, minHeight = 0 }: EChartProps) {
   const ref = useRef<HTMLDivElement>(null);
   const chartRef = useRef<echarts.ECharts | null>(null);
   const C = useChartTheme();
@@ -121,7 +123,7 @@ export function EChart({ option, description, height }: EChartProps) {
       data-echart=""
       data-chart-ready="false"
       className="w-full"
-      style={{ height }}
+      style={height === "fill" ? { height: "100%", minHeight } : { height }}
     />
   );
 }

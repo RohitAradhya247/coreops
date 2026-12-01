@@ -109,7 +109,8 @@ export const DARK: ColorTokens = {
 };
 
 /**
- * Sequential ramps (one hue, 7 steps, OKLab-interpolated), low value first. The low end clears
+ * Sequential ramps (one hue, 6 or 7 steps, OKLab-interpolated), low value first. In dark mode
+ * the high end is a bright, saturated colour, never near-white. The low end clears
  * 2:1 against the panel surface, so the faintest cell is still visible (Phase 3's ramp didn't).
  * "negative" is for measures where more is worse (late rate on the map).
  */
@@ -119,8 +120,10 @@ export const RAMPS: Record<ThemeName, { sequential: string[]; negative: string[]
     negative: ["#E09AB4", "#CD839E", "#BA6D88", "#A75773", "#94425F", "#812B4B", "#6E1238"],
   },
   dark: {
-    sequential: ["#2E6189", "#45749A", "#5C88AB", "#749BBC", "#8BB0CE", "#A3C4DF", "#BBD9F1"],
-    negative: ["#8A3459", "#9C4B6C", "#AE617F", "#BF7893", "#D18FA8", "#E3A6BD", "#F4BED2"],
+    // Six steps: ending on a bright, saturated colour (not near-white, Rohit's review of
+    // 2026-12-01) leaves room for six steps 0.06 or more apart in lightness, not seven.
+    sequential: ["#2B5C86", "#376E9D", "#4481B5", "#5095CD", "#5EA9E6", "#6BBDFF"],
+    negative: ["#8A3459", "#A0456C", "#B75580", "#CF6795", "#E778AA", "#FF8AC0"],
   },
 };
 
