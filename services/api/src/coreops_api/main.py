@@ -3,12 +3,19 @@
 Run with: uvicorn --factory coreops_api.main:create_app
 """
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 import structlog
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import make_url
+from sqlalchemy.exc import SQLAlchemyError
+from starlette.concurrency import run_in_threadpool
 
 from coreops_api.chat.service import build_chat_service
 from coreops_api.config import Settings
+from coreops_api.connection_budget import check_connection_budget, read_budget
 from coreops_api.db import build_engine
 from coreops_api.errors import install_error_handlers
 from coreops_api.request_context import REQUEST_ID_HEADER, request_context
@@ -37,6 +44,41 @@ answer reports the rules it applied in `rules_applied`.
 """
 
 
+def startup_check(app: FastAPI) -> None:
+    """At startup: the pool must fit Postgres's limits (connection_budget.py)."""
+    settings: Settings = app.state.settings
+    try:
+        budget = read_budget(
+            app.state.engine,
+            settings.db_pool_size,
+            settings.db_max_overflow,
+            settings.db_chat_in_flight,
+            settings.db_connection_headroom,
+            chat_roles=[
+                name
+                for url in (
+                    settings.chat_exec_database_url,
+                    settings.chat_support_database_url,
+                    settings.chat_analyst_database_url,
+                )
+                if url is not None and (name := make_url(url.get_secret_value()).username)
+            ],
+        )
+    except SQLAlchemyError as exc:
+        # The API still starts without a database (/health reports it); the check runs when
+        # the database is reachable at startup, which compose and Azure ensure.
+        log.warning("connection_budget_unchecked", error_type=type(exc).__name__)
+        return
+    check_connection_budget(budget)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    await run_in_threadpool(startup_check, app)
+    yield
+    app.state.engine.dispose()
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     """Build the app. Tests pass their own Settings; production reads the environment."""
     settings = settings or Settings()  # values come from the environment
@@ -51,9 +93,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         docs_url="/docs" if docs else None,
         redoc_url=None,
         openapi_url="/openapi.json" if docs else None,
+        lifespan=lifespan,
     )
     app.state.settings = settings
-    app.state.engine = build_engine(settings.database_url.get_secret_value())
+    app.state.engine = build_engine(
+        settings.database_url.get_secret_value(),
+        pool_size=settings.db_pool_size,
+        max_overflow=settings.db_max_overflow,
+        pool_timeout=settings.db_pool_timeout_seconds,
+    )
     app.state.chat = build_chat_service(settings)
 
     install_error_handlers(app)

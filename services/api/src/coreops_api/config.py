@@ -31,6 +31,16 @@ class Settings(BaseSettings):
     login_max_failures_per_ip: int = Field(default=20, ge=1)
     login_window_minutes: int = Field(default=15, ge=1)
 
+    # Connection pool for the app login (docs/plans/phase-4.5.md; sized against Postgres's
+    # max_connections and each role's limit by check_connection_budget at startup).
+    db_pool_size: int = Field(default=5, ge=1, le=50)
+    db_max_overflow: int = Field(default=10, ge=0, le=50)
+    db_pool_timeout_seconds: float = Field(default=10.0, gt=0, le=60)
+    # Connections kept free for dbt (4 threads), the migrator and admin tools.
+    db_connection_headroom: int = Field(default=10, ge=0)
+    # Chatbot questions that can run at once (each opens one app-login connection for RAG).
+    db_chat_in_flight: int = Field(default=5, ge=0)
+
     api_docs_enabled: bool = True
     trusted_proxies: str = ""
     allow_placeholder_secrets: bool = False
