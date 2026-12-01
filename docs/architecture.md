@@ -63,7 +63,7 @@ flowchart LR
   PBI -.embed.-> WEB
 ```
 
-### What runs today (after Phase 4)
+### What runs today (after Phase 4.5)
 
 ```mermaid
 flowchart LR
@@ -84,6 +84,8 @@ flowchart LR
   API -->|"INSERT chat_turns, llm_calls"| APPS
   API -->|"HTTPS, ANTHROPIC_API_KEY"| LLM[Anthropic API, Sonnet 5.5<br/>router · SQL writer · answer]
 ```
+
+Phase 4.5 changed no arrow here. The web app gained an Overview page, two state maps (Brazil's 27 outlines ship in the bundle, so drawing them makes no request), light and dark themes from one token module, and a Cmd+K palette. In the API, each route now opens and closes its read connection itself, so a connection is always returned by the thread that holds it. Pool sizes are set in `.env`, and a startup check fits them to Postgres's limits (`services/api/src/coreops_api/connection_budget.py`).
 
 All schemas live in the same `db` container (host port 5433). The browser never calls the API and never sees the token: the Next.js server holds it in an httpOnly cookie and makes every API call itself, so the CSP can say `connect-src 'self'`. Charts are client components that get plain data as props.
 
@@ -207,6 +209,10 @@ Ports are non-default because another project uses the defaults on the dev machi
 | CI: generated-types and traceability drift checks; `Web end-to-end (Playwright)` job | Working | Phase 3 |
 | Per-IP login limit through the web server | Works, but locally every browser shares the Docker gateway address; meaningful from Phase 7 | Phase 3 |
 | Chatbot: chat views and logins, SQL checker, LLM wrapper with cost logging, RAG with citations, router, grounding check, Ask CoreOps page, eval set and runner | Working (eval results in `docs/phase-reports/phase-4.md`) | Phase 4 |
+| Design system (light and dark tokens, type scale, motion), app shell with Cmd+K palette and theme toggle | Working | Phase 4.5 |
+| Overview landing page (90 days vs the 90 before, per role), state maps for GMV and late rate | Working | Phase 4.5 |
+| API connection handling: routes own their read connection; configurable pool with a startup budget check | Working | Phase 4.5 |
+| e2e guards: no overlapping figures at five widths, charts drawn before screenshots, concurrent Overview load | Working | Phase 4.5 |
 | Agents, verifier, LLM cost tracking | Planned | Phase 5 |
 | Power BI | Planned | Phase 6 |
 | Azure deployment | Planned | Phase 7 |
