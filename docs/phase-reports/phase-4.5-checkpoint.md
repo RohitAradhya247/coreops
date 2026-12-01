@@ -90,9 +90,9 @@ Written 2026-11-19 at the checkpoint in `docs/plans/phase-4.5.md`. Branch `phase
 **2. The accidental real-model calls**, from `app.llm_calls` joined to `app.chat_turns`:
 - They are the 16 calls from 2026-11-19 20:42:57 to 20:43:47 UTC. That's when my full dev-stack e2e run sent `chat.spec.ts`'s seven questions to the real model.
 - The questions match the test file exactly: "What is the late rate by state?", "What was the total GMV?", the prompt-injection one, "What does the refund policy say?", "How many orders are in each status?" (twice) and "And the late rate?".
-- Totals: **16 calls (7 router, 5 SQL, 4 answer), 2,616 input and 2,878 output tokens, USD 0.097706.** No model call has been recorded since.
+- Totals: **16 calls (7 router, 4 SQL, 5 answer), 2,616 input and 2,878 output tokens, USD 0.097706.** No model call has been recorded since.
 - Not mine, for completeness:
-  - 17:45 UTC: 11 calls, USD 0.024540. They match `chat-screenshots.spec.ts`, Phase 4's real-model screenshots, committed at 17:50 UTC.
+  - 17:45 UTC: 10 calls, USD 0.024540. They match `chat-screenshots.spec.ts`, Phase 4's real-model screenshots, committed at 17:50 UTC.
   - 18:21 UTC: 3 support questions that aren't in any test file, 6 calls, USD 0.034766. I can't attribute them.
   - The 17:08 to 17:42 runs tagged `eval_run` are the Phase 4 eval runs.
 
