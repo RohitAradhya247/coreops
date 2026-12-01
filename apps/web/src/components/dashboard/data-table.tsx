@@ -14,7 +14,7 @@ export interface TableData {
 export function DataTable({ caption, table }: { caption: string; table: TableData }) {
   return (
     <div
-      className="max-h-96 overflow-auto rounded-md border border-rule bg-surface"
+      className="max-h-96 overflow-auto rounded-control border border-rule bg-surface"
       tabIndex={0}
       role="region"
       aria-label={`${caption}: table`}

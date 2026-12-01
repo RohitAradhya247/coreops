@@ -53,7 +53,7 @@ export default async function SellersPage({
         ignored={ignored}
         keep={filters.sort === DEFAULTS.sort ? {} : { sort: filters.sort }}
       />
-      <div className="mt-8 grid grid-cols-1 gap-y-10" key={hrefFor({})}>
+      <div className="mt-6 grid grid-cols-1 gap-6" key={hrefFor({})}>
         <Suspense fallback={<ChartSkeleton label="sellers" height={600} />}>
           <SellersTable view={view} />
         </Suspense>

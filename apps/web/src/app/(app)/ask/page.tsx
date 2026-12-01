@@ -21,9 +21,12 @@ export default async function AskPage() {
   return (
     <>
       <PageHeader page={page} meta={meta} />
-      <div className="grid grid-cols-1 gap-10 xl:grid-cols-[minmax(0,1fr)_18rem]">
+      <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_18rem]">
         <ChatPanel suggestions={SUGGESTIONS[role] ?? []} pages={dashboards} />
-        <aside aria-labelledby="recent-title" className="flex flex-col gap-3 text-sm">
+        <aside
+          aria-labelledby="recent-title"
+          className="flex flex-col gap-3 self-start rounded-panel border border-rule bg-sunken p-4 text-sm"
+        >
           <h2 id="recent-title" className="font-semibold text-ink">
             Your recent questions
           </h2>

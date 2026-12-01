@@ -114,7 +114,7 @@ export function ChatPanel({ suggestions, pages }: { suggestions: string[]; pages
           maxLength={1000}
           rows={3}
           placeholder="For example: what is the late delivery rate by customer state?"
-          className="rounded-md border border-control bg-surface px-3 py-2 text-base text-ink"
+          className="rounded-control border border-control bg-surface px-3 py-2 text-md text-ink"
           onKeyDown={(event) => {
             if (event.key === "Enter" && !event.shiftKey) {
               event.preventDefault();
@@ -126,7 +126,7 @@ export function ChatPanel({ suggestions, pages }: { suggestions: string[]; pages
           <button
             type="submit"
             disabled={pending}
-            className="rounded-md bg-brand px-4 py-2 font-semibold text-on-brand hover:bg-brand-strong hover:text-surface disabled:opacity-60"
+            className="rounded-control bg-brand px-4 py-2 font-semibold text-on-brand hover:bg-brand-strong hover:text-surface disabled:opacity-60"
           >
             {pending ? "Answering…" : "Ask"}
           </button>
@@ -137,7 +137,7 @@ export function ChatPanel({ suggestions, pages }: { suggestions: string[]; pages
               value="new-conversation"
               formNoValidate
               disabled={pending}
-              className="rounded-md border border-control px-4 py-2 text-ink hover:bg-brand-wash"
+              className="rounded-control border border-control px-4 py-2 text-ink hover:bg-brand-wash"
             >
               New conversation
             </button>

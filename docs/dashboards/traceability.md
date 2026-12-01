@@ -285,7 +285,21 @@ SELECT date_trunc('month', purchase_date)::date AS "group", count(delivered_to_c
 - **Fixed parameters:** `group_by=customer_state`
 - **Filters → parameters:** `from` → `date_from`, `to` → `date_to`, `state` → `customer_state`, `seller_state` → `seller_state`
 - **Mart:** `marts.fct_deliveries` (columns: `customer_state`, `is_late`, `delivery_days`, `delivered_to_customer_at`)
-- **Computed in the web app:** Sorts by late rate, highest first, with states under 30 delivered orders after the rest (still sorted, hatched) and states with no value last. Writes the rate and n beside each bar.
+- **Computed in the web app:** Sorts by late rate, highest first, with states under 30 delivered orders after the rest (still sorted, hatched) and states with no value last. Writes the rate and n beside each bar. Shown beside the map of the same rows (delivery-map) in one panel.
+- **Checked by `make trace-check`:** yes
+
+```sql
+SELECT customer_state AS "group", count(delivered_to_customer_at) AS delivered_orders, avg(is_late::int) AS late_rate, avg(delivery_days) AS avg_delivery_days FROM marts.fct_deliveries WHERE is_outcome_mature AND purchase_date BETWEEN greatest(:date_from, (SELECT core_window_start FROM marts.meta_as_of)) AND least(:date_to, (SELECT outcome_mature_through FROM marts.meta_as_of)) GROUP BY 1 ORDER BY 1
+```
+
+### Late rate by customer state (map)
+
+- **Chart id:** `delivery-map`
+- **Endpoint:** `GET /v1/deliveries/summary`
+- **Fixed parameters:** `group_by=customer_state`
+- **Filters → parameters:** `from` → `date_from`, `to` → `date_to`, `state` → `customer_state`, `seller_state` → `seller_state`
+- **Mart:** `marts.fct_deliveries` (columns: `customer_state`, `is_late`, `delivery_days`, `delivered_to_customer_at`)
+- **Computed in the web app:** The same rows as the late rate by customer state bars, in the same panel, on a continuous one-hue scale; states under 30 delivered orders are hatched; the table lists every state with its n.
 - **Checked by `make trace-check`:** yes
 
 ```sql

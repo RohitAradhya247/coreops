@@ -1,4 +1,5 @@
 import { HorizontalBarChart } from "@/components/charts/bar-chart";
+import { MapWithBars } from "@/components/charts/map-with-bars";
 import { TimeSeriesChart } from "@/components/charts/line-chart";
 import { ChartFrame, clipNote } from "@/components/dashboard/chart-frame";
 import { Stat, StatRow } from "@/components/dashboard/stat";
@@ -20,6 +21,9 @@ import {
   type GroupKind,
 } from "@/lib/summaries";
 import { chartQuery, deliveriesSummary, type Query } from "@/server/marts";
+
+/** Every map says this: a big state isn't a big market. */
+const MAP_NOTE = "Shaded by state; area doesn't reflect order volume.";
 
 export interface DeliveryView {
   filters: DeliveryFilters;
@@ -124,7 +128,11 @@ export async function DeliveryHeadline({ view }: { view: DeliveryView }) {
           />
           <Stat
             label="Median and 90th percentile"
-            value={`${formatDays(row.p50_delivery_days)} · ${formatDays(row.p90_delivery_days)}`}
+            value={`${formatDays(row.p50_delivery_days)} median, ${formatDays(row.p90_delivery_days)} 90th percentile`}
+            lines={[
+              { label: "median", value: formatDays(row.p50_delivery_days) },
+              { label: "90th percentile", value: formatDays(row.p90_delivery_days) },
+            ]}
             nText={n}
             small={small}
           />
@@ -188,6 +196,7 @@ async function lateByGroup(
   kind: GroupKind,
   firstLabel: string,
   pick?: (rows: DeliverySummary[]) => DeliverySummary[],
+  withMap = false,
 ) {
   const [{ result, request }, overall] = await Promise.all([
     fetchSummary(view, chartId),
@@ -197,32 +206,48 @@ async function lateByGroup(
   const data = byValueDescending(rows.map((r) => lateRateDatum(r, kind)));
   const overallRate = overall.result.ok ? overall.result.data.data[0]?.late_rate : null;
   const notes = [clipNote(result.ok ? result.data.scope : null, view.filters.to)];
+  if (withMap) notes.push(MAP_NOTE);
   if (data.some((d) => d.small))
-    notes.push(`Hatched ochre bars: fewer than ${SMALL_SAMPLE} delivered orders.`);
+    notes.push(
+      `Hatched ochre ${withMap ? "states and bars" : "bars"}: fewer than ${SMALL_SAMPLE} delivered orders.`,
+    );
+  const reference =
+    overallRate == null
+      ? undefined
+      : { value: overallRate, label: `All: ${formatPercent(overallRate)}` };
   return (
     <ChartFrame
       chartId={chartId}
+      alsoChartIds={withMap ? ["delivery-map"] : []}
       title={title}
       requests={[request]}
       scope={result.ok ? result.data.scope : null}
       filtersApplied={labels(view)}
       notes={notes.filter((x): x is string => x !== null)}
       table={deliveryTable(rows, kind, firstLabel)}
+      wide={withMap}
     >
       {!result.ok ? (
         failureBlock(view, result.failure)
       ) : data.length === 0 ? (
         empty(view)
+      ) : withMap ? (
+        <MapWithBars
+          data={rows
+            .filter((r) => r.group)
+            .map((r) => ({ ...lateRateDatum(r, kind), code: r.group as string }))}
+          kind="percent"
+          tone="negative"
+          scale="linear"
+          what="late-delivery rate"
+          reference={reference}
+        />
       ) : (
         <HorizontalBarChart
           data={data}
           kind="percent"
           tone="negative"
-          reference={
-            overallRate == null
-              ? undefined
-              : { value: overallRate, label: `All: ${formatPercent(overallRate)}` }
-          }
+          reference={reference}
           description={`Bar chart of the late-delivery rate for ${data.length} ${firstLabel.toLowerCase()}s, highest first.`}
         />
       )}
@@ -237,6 +262,8 @@ export function LateByCustomerState({ view }: { view: DeliveryView }) {
     "Late deliveries by customer state",
     "state",
     "Customer state",
+    undefined,
+    true,
   );
 }
 

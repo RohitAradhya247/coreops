@@ -73,8 +73,8 @@ def test_sums_and_score_counts() -> None:
 def test_every_checked_chart_has_what_the_check_needs() -> None:
     charts = json.loads(REGISTRY.read_text())["charts"]
     checked = [c for c in charts if c.get("check")]
-    # 16 from Phase 3, plus 8 Overview entries and the Sales map (Phase 4.5).
-    assert len(checked) == 25
+    # 16 from Phase 3, plus 8 Overview entries and the Sales and Delivery maps (Phase 4.5).
+    assert len(checked) == 26
     assert [c["id"] for c in checked if c["check"].get("aov_views")] == [
         "overview-sales-periods",
         "sales-headline",

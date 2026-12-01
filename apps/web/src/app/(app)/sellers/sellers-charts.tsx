@@ -85,7 +85,7 @@ function SellerTable({ view, rows }: { view: SellersView; rows: SellerRecord[] }
   const cell = "px-3 py-1.5 text-right text-ink-secondary";
   return (
     <div
-      className="overflow-x-auto rounded-md border border-rule bg-surface"
+      className="overflow-x-auto rounded-control border border-rule bg-surface"
       tabIndex={0}
       role="region"
       aria-label="Sellers table"

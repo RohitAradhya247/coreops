@@ -12,7 +12,7 @@ export default async function Forbidden() {
   const allowed = pagesFor(session.me.permissions);
   return (
     <section aria-labelledby="forbidden-title" className="max-w-prose">
-      <h1 id="forbidden-title" className="text-3xl font-semibold tracking-tight text-ink">
+      <h1 id="forbidden-title" className="text-4xl font-semibold text-ink sm:text-5xl">
         {page ? `You can't open ${page.title}` : "You can't open this page"}
       </h1>
       <p className="mt-3 text-lg text-ink-secondary">

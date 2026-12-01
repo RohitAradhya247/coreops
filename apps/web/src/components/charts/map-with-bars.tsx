@@ -10,6 +10,8 @@ interface MapWithBarsProps {
   scale: "linear" | "quintile";
   /** "GMV in the last 90 days": used in both descriptions. */
   what: string;
+  /** A reference line on the bars, e.g. the overall late rate. */
+  reference?: { value: number; label: string };
 }
 
 /**
@@ -17,7 +19,7 @@ interface MapWithBarsProps {
  * doesn't show volume, bars do. The map stretches to the bars' height, so the panel has no
  * empty space under it; on narrower screens the map sits above the bars.
  */
-export function MapWithBars({ data, kind, tone, scale, what }: MapWithBarsProps) {
+export function MapWithBars({ data, kind, tone, scale, what, reference }: MapWithBarsProps) {
   return (
     <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
       <StateMap
@@ -34,6 +36,7 @@ export function MapWithBars({ data, kind, tone, scale, what }: MapWithBarsProps)
         data={byValueDescending(data)}
         kind={kind}
         tone={tone === "negative" ? "negative" : "series"}
+        reference={reference}
         description={`Bar chart of ${what} for ${data.length} states, largest first.`}
       />
     </div>

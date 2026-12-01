@@ -32,8 +32,11 @@ export default async function DocumentPage({ params }: { params: Promise<{ slug:
             Ask CoreOps
           </Link>
         </p>
-        <h1 className="text-3xl font-semibold tracking-tight text-ink">{doc.data.title}</h1>
-        <p role="note" className="rounded-md bg-caution-wash px-3 py-2 text-sm text-caution-text">
+        <h1 className="text-4xl font-semibold text-ink sm:text-5xl">{doc.data.title}</h1>
+        <p
+          role="note"
+          className="rounded-control border-l-2 border-caution bg-caution-wash px-3 py-2 text-sm text-caution-text"
+        >
           Synthetic document, written for the CoreOps portfolio project. The Marketplace is
           fictional and the rules in it are invented. Version {doc.data.version}.
         </p>
