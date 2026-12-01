@@ -93,16 +93,16 @@ Written 2026-11-19 at the checkpoint in `docs/plans/phase-4.5.md`. Branch `phase
 - Totals: **16 calls (7 router, 4 SQL, 5 answer), 2,616 input and 2,878 output tokens, USD 0.097706.** No model call has been recorded since.
 - Not mine, for completeness:
   - 17:45 UTC: 10 calls, USD 0.024540. They match `chat-screenshots.spec.ts`, Phase 4's real-model screenshots, committed at 17:50 UTC.
-  - 18:21 UTC: 3 support questions that aren't in any test file, 6 calls, USD 0.034766. I can't attribute them.
+  - 18:21 UTC: 3 support questions, 6 calls, USD 0.034766. These were Rohit's own manual browser checks after Phase 4 (confirmed by Rohit, 2026-12-01).
   - The 17:08 to 17:42 runs tagged `eval_run` are the Phase 4 eval runs.
 
 **3. mapshaper:**
 - The script now names the exact release once (`mapshaper@0.8.5`) and checks the rebuilt file against the committed file's SHA-256 (`d1bd238e…`), failing if they differ. That matters because `pnpm dlx` resolves mapshaper's own dependencies afresh. The README states the version, both hashes and the command.
-- Not re-run end to end: the scratch copy of the Natural Earth source was cleared, and your approval covered one download. The check confirms the committed file matches the expected hash. A full rebuild needs the source downloaded again; it's about 15 MB, and I'd fetch it only with your OK.
+- **Full rebuild, 2026-12-01** (approved by Rohit): downloaded `ne_10m_admin_1_states_provinces.zip` once more (SHA-256 `efc59726…2b05`, version 5.1.1, the same as the README states) and ran `node scripts/build-brazil-shapes.mjs <shp>`. The output's SHA-256 was `d1bd238e…8c9a`, identical to the committed file, and git showed no change. The downloaded source was deleted afterwards.
 
 ## Open questions for Rohit
 1. ~~API connection pool~~: answered and fixed, see above.
-2. **Shapes source:** may I download the Natural Earth file again to run a full rebuild of the map shapes as a reproducibility check? It isn't needed for the app.
+2. ~~Shapes source~~: done, the rebuild reproduced the committed file exactly.
 3. **Review of the checkpoint screenshots**, especially:
    - the Overview card layout (three sales cards, then two outcome cards for sales roles, four for support);
    - the map with bars beside it;
